@@ -43,7 +43,7 @@ updates:
       # supports TypeScript 7 (#175).
       - dependency-name: typescript
         versions: ['>=7']
-      # Types track the Node major that Docker and CI run (node:22-alpine,
+      # Types track the Node major that Docker and CI run (node:22-alpine3.24,
       # node-version: 22). Raise this together with the Node upgrade (#171,
       # #177).
       - dependency-name: '@types/node'

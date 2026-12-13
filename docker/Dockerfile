@@ -1,4 +1,10 @@
-FROM node:22-alpine AS base
+# Pinned to an Alpine release rather than the floating node:22-alpine, which
+# moves to each new release: the runner installs postgresql16, and existing
+# installs hold PostgreSQL 16 data folders that a newer major can't open.
+# Alpine 3.25 dropped postgresql16; 3.24 still has it, in its community
+# repository. Moving past 3.24 needs PostgreSQL 16 from somewhere other than
+# Alpine's packages, or a way to upgrade those data folders first (#552).
+FROM node:22-alpine3.24 AS base
 ENV NPM_CONFIG_FETCH_RETRIES=5 \
     NPM_CONFIG_FETCH_RETRY_FACTOR=2 \
     NPM_CONFIG_FETCH_RETRY_MINTIMEOUT=20000 \
