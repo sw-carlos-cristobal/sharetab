@@ -2,14 +2,22 @@
 set -e
 
 # ── Validate required secrets ──────────────────────────────────
-if [ -z "$NEXTAUTH_SECRET" ] || [ "$NEXTAUTH_SECRET" = "change-me-in-production" ]; then
-  echo "ERROR: NEXTAUTH_SECRET must be set. Generate with: openssl rand -base64 32"
-  exit 1
-fi
-if [ -z "$AUTH_SECRET" ] || [ "$AUTH_SECRET" = "change-me-in-production" ]; then
-  echo "ERROR: AUTH_SECRET must be set. Generate with: openssl rand -base64 32"
-  exit 1
-fi
+# Sessions are encrypted with these, so text anyone can read in .env.example
+# isn't a secret: refuse it like an empty value.
+# Usage: check_secret <name> <value>
+check_secret() {
+  case "$2" in
+    '' | change-me-in-production | generate-with*)
+      echo "ERROR: $1 must be set to a generated secret. Generate with: openssl rand -base64 32"
+      exit 1
+      ;;
+  esac
+  if [ "${#2}" -lt 32 ]; then
+    echo "WARNING: $1 is shorter than 32 characters. Generate a longer one with: openssl rand -base64 32"
+  fi
+}
+check_secret NEXTAUTH_SECRET "$NEXTAUTH_SECRET"
+check_secret AUTH_SECRET "$AUTH_SECRET"
 
 # ── Machine ID ─────────────────────────────────────────────────
 # The Meridian proxy won't start without /etc/machine-id (it keys its

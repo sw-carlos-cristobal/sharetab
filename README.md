@@ -147,7 +147,7 @@ cd sharetab/docker
 cp ../.env.example .env
 ```
 
-Edit `.env` with your settings -- at minimum, generate real values for `NEXTAUTH_SECRET` and `AUTH_SECRET`:
+Edit `.env` with your settings -- at minimum, generate real values for `NEXTAUTH_SECRET` and `AUTH_SECRET` (the container doesn't start with the example text):
 
 ```bash
 # Generate a secret
@@ -330,6 +330,11 @@ Each push to `main` also gets a GitHub release named `Build YYYY.MM.DD.N-<sha>` 
 
 - An invite link stops working once whoever made it leaves the group or is removed. Ask someone still in the group for a new one.
 
+### Generated secrets required
+
+- The container no longer starts while `NEXTAUTH_SECRET` or `AUTH_SECRET` still holds the text `.env.example` ships (`generate-with: ...`), and says which one. Generate a value for each with `openssl rand -base64 32` and recreate the container. Everyone has to sign in again after the change.
+- A secret shorter than 32 characters still works, with a warning in the log.
+
 ### Bundled database settings (#419)
 
 - A changed `DB_PASSWORD` now takes effect when the container is next recreated (on Unraid, edit it and click **Apply**; with Compose, `docker compose up -d`; a plain restart keeps the old setting): the bundled database's user gets the new password. Before, the container couldn't sign in to its own database and restarted over and over.
@@ -437,10 +442,10 @@ All configuration is done through environment variables. Copy `.env.example` to 
 
 ### Required
 
-| Variable          | Description                                                      |
-| ----------------- | ---------------------------------------------------------------- |
-| `NEXTAUTH_SECRET` | Session encryption key. Generate with `openssl rand -base64 32`. |
-| `AUTH_SECRET`     | Auth.js secret. Generate the same way.                           |
+| Variable          | Description                                                               |
+| ----------------- | ------------------------------------------------------------------------- |
+| `NEXTAUTH_SECRET` | Session encryption key. Generate with `openssl rand -base64 32`.          |
+| `AUTH_SECRET`     | Takes precedence over `NEXTAUTH_SECRET`; set both. Generate the same way. |
 
 ### AI Receipt Scanning
 

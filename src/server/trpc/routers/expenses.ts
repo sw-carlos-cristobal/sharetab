@@ -226,7 +226,6 @@ export const expensesRouter = createTRPCRouter({
         paidById: z.string(),
         splitMode: z.nativeEnum(SplitMode),
         shares: expenseSharesArraySchema,
-        receiptId: z.string().optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -307,7 +306,6 @@ export const expensesRouter = createTRPCRouter({
             paidById: input.paidById,
             addedById: ctx.user.id,
             splitMode: input.splitMode,
-            ...(input.receiptId !== undefined ? { receiptId: input.receiptId } : {}),
             shares: {
               create: input.shares.map((s) => ({
                 userId: s.userId,
