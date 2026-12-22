@@ -926,6 +926,16 @@ describe('amounts in a currency with no decimals', () => {
     expect(mockDb.expense.create).toHaveBeenCalled();
   });
 
+  test('create never links a receipt: only receipts.assignItemsAndCreateExpense does', async () => {
+    const api = await caller();
+    const withReceipt = { ...ramen, amount: 100000, shares: threeWays([33400, 33300, 33300]), receiptId: 'r1' };
+    await api.create(withReceipt);
+    const { data } = mockDb.expense.create.mock.calls[0]![0] as { data: Record<string, unknown> };
+    expect(data).toMatchObject({ groupId: 'g1', amount: 100000 });
+    expect(data).not.toHaveProperty('receiptId');
+    expect(data).not.toHaveProperty('receipt');
+  });
+
   test('update refuses an amount with decimals in the currency the expense keeps', async () => {
     const api = await caller();
     await expect(
