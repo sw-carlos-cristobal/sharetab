@@ -619,6 +619,7 @@ export default function GuestSplitPage() {
                 </Avatar>
                 <Input
                   value={name}
+                  maxLength={100}
                   onChange={(e) => updatePersonName(idx, e.target.value)}
                   placeholder={t('people.personPlaceholder', { index: idx + 1 })}
                   className="h-12 text-base"

@@ -185,18 +185,20 @@ function cloneAssignments(assignments: { itemIndex: number; personIndices: numbe
 }
 
 // ─── Shared Zod schemas (Finding #27) ────────────────────────────
+// Anyone can make a split, and its texts are kept a week, so each has a length. The merchant, date
+// and item names a scan returns fit (src/server/ai/schema.ts has the same limits)
 const receiptDataSchema = z.object({
-  merchantName: z.string().optional(),
-  date: z.string().optional(),
+  merchantName: z.string().max(500).optional(),
+  date: z.string().max(100).optional(),
   subtotal: z.number().int(),
   tax: z.number().int(),
   tip: z.number().int(),
   total: z.number().int(),
-  currency: z.string().default('USD'),
+  currency: z.string().max(10).default('USD'),
 });
 
 const itemSchema = z.object({
-  name: z.string(),
+  name: z.string().max(500),
   quantity: z.number().int().min(1),
   unitPrice: z.number().int(),
   totalPrice: z.number().int(),
@@ -434,14 +436,14 @@ export const guestRouter = createTRPCRouter({
         receiptData: receiptDataSchema,
         items: z.array(itemSchema).min(1).max(100),
         people: z
-          .array(z.object({ name: z.string() }))
+          .array(z.object({ name: z.string().max(100) }))
           .min(1)
           .max(100),
         assignments: z
           .array(
             z.object({
               itemIndex: z.number().int(),
-              personIndices: z.array(z.number().int()),
+              personIndices: z.array(z.number().int()).max(100),
             }),
           )
           .max(1000),

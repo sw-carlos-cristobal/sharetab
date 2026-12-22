@@ -121,6 +121,58 @@ describe('POST /api/upload?guest=true', () => {
   });
 });
 
+describe('POST /api/upload body size', () => {
+  const tooLarge = en.fileTooLarge.replace('{max}', '1');
+
+  test.each([
+    ['declares', true],
+    ["doesn't declare", false],
+  ])('stops at the limit for a body that %s its length, storing nothing', async (_label, declared) => {
+    vi.stubEnv('MAX_UPLOAD_SIZE_MB', '1');
+    guestUploadsSetting(null);
+    const { POST } = await import('./route');
+    let sent = 0;
+    const chunk = new Uint8Array(256 * 1024);
+    // 50 MB, if anything reads it all
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          if (sent === 200) return controller.close();
+          sent += 1;
+          controller.enqueue(chunk);
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    const res = await POST(
+      new NextRequest('http://localhost/api/upload?guest=true', {
+        method: 'POST',
+        body,
+        duplex: 'half',
+        headers: {
+          'x-real-ip': '203.0.113.40',
+          'content-type': 'multipart/form-data; boundary=x',
+          ...(declared ? { 'content-length': String(50 * 1024 * 1024) } : {}),
+        },
+      }),
+    );
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: tooLarge });
+    expect(sent).toBeLessThan(10);
+    expect(mockDb.receipt.create).not.toHaveBeenCalled();
+  });
+
+  test('a file of exactly the limit still uploads, with the form around it', async () => {
+    vi.stubEnv('MAX_UPLOAD_SIZE_MB', '1');
+    guestUploadsSetting(null);
+    const { POST } = await import('./route');
+    const bytes = new Uint8Array(1024 * 1024);
+    bytes.set(JPEG);
+    const res = await POST(uploadRequest('203.0.113.41', {}, new File([bytes], 'receipt.jpg', { type: 'image/jpeg' })));
+    expect(res.status).toBe(200);
+  });
+});
+
 // #266: the upload's errors were English in every locale
 describe('POST /api/upload errors', () => {
   test('come back in the language the page sends, and in English when it sends none', async () => {

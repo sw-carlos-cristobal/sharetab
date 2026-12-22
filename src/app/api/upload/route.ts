@@ -9,6 +9,7 @@ import { join } from 'path';
 import { getUploadDir } from '@/server/lib/upload-dir';
 import { getClientIp } from '@/server/lib/client-ip';
 import { canUseGuestUploads } from '@/server/lib/guest-uploads';
+import { readBodyUpTo } from '@/server/lib/request-body';
 import { hasBudget, spendBudget, userUploadQuotas } from '@/server/lib/receipt-limits';
 import { newShareToken } from '@/server/lib/share-token';
 import { randomUUID } from 'crypto';
@@ -19,6 +20,8 @@ const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
 const parsedMaxMb = parseInt(process.env.MAX_UPLOAD_SIZE_MB ?? '10', 10);
 const MAX_SIZE_MB = parsedMaxMb > 0 ? parsedMaxMb : 10;
 const MAX_SIZE = MAX_SIZE_MB * 1024 * 1024;
+// The form around the file: a few hundred bytes of boundaries and headers
+const FORM_OVERHEAD = 64 * 1024;
 
 /**
  * Detect MIME type from magic bytes to prevent client MIME spoofing.
@@ -174,7 +177,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  const formData = await req.formData();
+  const body = await readBodyUpTo(req, MAX_SIZE + FORM_OVERHEAD);
+  if (!body) {
+    return errorResponse(req, 413, 'fileTooLarge', { max: MAX_SIZE_MB });
+  }
+  const contentType = req.headers.get('content-type') ?? '';
+  const formData = await new Response(body, { headers: { 'content-type': contentType } }).formData();
   const file = formData.get('file') as File | null;
 
   if (!file) {
