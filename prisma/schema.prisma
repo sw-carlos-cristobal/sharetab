@@ -153,7 +153,7 @@ model GroupInvite {
   id        String    @id @default(cuid())
   groupId   String
   email     String?
-  token     String    @unique @default(cuid())
+  token     String    @unique // newShareToken()
   expiresAt DateTime
   usedAt    DateTime?
   usedById  String?
@@ -429,7 +429,7 @@ model SystemSetting {
 
 model SystemInvite {
   id        String    @id @default(cuid())
-  code      String    @unique @default(cuid())
+  code      String    @unique // newShareToken()
   label     String?   // optional friendly name
   usedById  String?
   usedAt    DateTime?
@@ -450,7 +450,7 @@ enum GuestSplitStatus {
 
 model GuestSplit {
   id          String   @id @default(cuid())
-  shareToken  String   @unique @default(cuid())
+  shareToken  String   @unique // newShareToken()
   receiptId   String?
   // Its creator could see the receipt when it was made (lockReceiptForSplit), so /api/uploads
   // serves the receipt's image to anyone while it's open (#318). Splits made before that

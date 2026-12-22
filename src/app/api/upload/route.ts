@@ -11,6 +11,7 @@ import { getClientIp } from '@/server/lib/client-ip';
 import { canUseGuestUploads } from '@/server/lib/guest-uploads';
 import { readBodyUpTo } from '@/server/lib/request-body';
 import { hasBudget, spendBudget, userUploadQuotas } from '@/server/lib/receipt-limits';
+import { newShareToken } from '@/server/lib/share-token';
 import { randomUUID } from 'crypto';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
@@ -234,6 +235,8 @@ export async function POST(req: NextRequest) {
   try {
     receipt = await db.receipt.create({
       data: {
+        // The guest routes take a guest receipt from anyone who knows its id
+        ...(isGuest ? { id: newShareToken() } : {}),
         imagePath: `receipts/${filename}`,
         originalName: file.name,
         mimeType: file.type,
