@@ -680,7 +680,7 @@ Guest receipts, claim sessions, and invite links also have fixed limits that no 
 
 Set `NEXTAUTH_URL` to the address people open (see [Other](#other)), and have the proxy set the client's address as [Rate Limiting](#rate-limiting) describes.
 
-A receipt photo goes up in one request, so the proxy has to accept a request body a little larger than `MAX_UPLOAD_SIZE_MB`: the form around the file adds a few hundred bytes. A proxy that refuses one answers 413, and ShareTab shows only "Upload failed".
+A receipt photo goes up in one request, so the proxy has to accept a request body a little larger than `MAX_UPLOAD_SIZE_MB`: the form around the file adds a few hundred bytes. A proxy that refuses one answers 413, and ShareTab shows only "Upload failed". ShareTab stops reading a request over that size itself and says the file is too large.
 
 - **nginx** allows 1 MB by default, less than a typical phone photo. Raise `client_max_body_size` in the `server` or `location` block that proxies to ShareTab: `client_max_body_size 11m;` for the default 10 MB limit.
 - **Nginx Proxy Manager** sets `client_max_body_size 2000m` for every host, so it needs nothing.
