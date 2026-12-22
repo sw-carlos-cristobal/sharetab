@@ -5,6 +5,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { httpBatchLink, httpLink, splitLink } from '@trpc/client';
 import superjson from 'superjson';
 import { trpc } from '@/lib/trpc';
+import { MAX_BATCH_SIZE } from '@/lib/trpc-batch';
 import { localeFromHeader, localeHeaders } from '@/lib/locale-header';
 import { createSessionEndedHandler, retryCheckingSession, sessionEndpointSaysSignedOut } from '@/lib/session-ended';
 import { SessionProvider } from 'next-auth/react';
@@ -47,7 +48,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
           condition: (op) => op.path === 'guest.claimItems',
           // The page's language, so errors come back in it (#266)
           true: httpLink({ url: `${getBaseUrl()}/api/trpc`, transformer: superjson, headers: localeHeaders }),
-          false: httpBatchLink({ url: `${getBaseUrl()}/api/trpc`, transformer: superjson, headers: localeHeaders }),
+          false: httpBatchLink({
+            url: `${getBaseUrl()}/api/trpc`,
+            transformer: superjson,
+            headers: localeHeaders,
+            maxItems: MAX_BATCH_SIZE,
+          }),
         }),
       ],
     }),
