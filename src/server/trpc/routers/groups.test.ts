@@ -465,6 +465,9 @@ describe('placeholder names are unique in the group', () => {
   });
 });
 
+// A 256-bit token as newShareToken makes them
+const SHARE_TOKEN = /^[A-Za-z0-9_-]{43}$/;
+
 describe('invites', () => {
   const inAWeek = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const validInvite = () => ({
@@ -481,6 +484,63 @@ describe('invites', () => {
     expect(mockDb.groupInvite.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ createdById: 'owner' }) }),
     );
+    // Its token is ours, not the column's cuid
+    const { data } = mockDb.groupInvite.create.mock.calls[0]![0] as { data: { token: string } };
+    expect(data.token).toMatch(SHARE_TOKEN);
+  });
+
+  describe('a link whose maker left the group', () => {
+    // Memberships by user: undefined for no row, else its removedAt
+    function memberships(rows: Record<string, Date | null>) {
+      mockDb.groupMember.findUnique.mockImplementation(
+        async ({ where }: { where: { userId_groupId: { userId: string } } }) => {
+          const { userId } = where.userId_groupId;
+          return userId in rows ? { id: `gm-${userId}`, userId, groupId: 'g1', removedAt: rows[userId] } : null;
+        },
+      );
+    }
+    beforeEach(() => {
+      mockDb.groupInvite.findUnique.mockResolvedValue({
+        ...validInvite(),
+        id: 'i1',
+        groupId: 'g1',
+        createdById: 'mallory',
+      });
+      mockDb.groupInvite.updateMany.mockResolvedValue({ count: 1 });
+      mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null, isPlaceholder: false });
+    });
+
+    test.each([
+      ['its maker, removed from the group', 'mallory', { mallory: new Date() }],
+      ['its maker, whose membership is gone', 'mallory', {}],
+      ['anyone else', 'bob', { mallory: new Date() }],
+    ])('lets nobody in: %s', async (_label, userId, rows) => {
+      memberships(rows);
+      const api = await caller(userId);
+      await expect(api.getInvite({ token: 't1' })).resolves.toBeNull();
+      await expect(api.joinByInvite({ token: 't1' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      expect(mockDb.groupInvite.updateMany).not.toHaveBeenCalled();
+      expect(mockDb.groupMember.create).not.toHaveBeenCalled();
+      expect(mockDb.groupMember.updateMany).not.toHaveBeenCalled();
+    });
+
+    test('works while its maker is a member', async () => {
+      memberships({ mallory: null });
+      mockDb.$queryRaw.mockResolvedValue([{ id: 'bob' }]);
+      const api = await caller('bob');
+      await expect(api.getInvite({ token: 't1' })).resolves.toMatchObject({ groupName: 'Ski Trip' });
+      await expect(api.joinByInvite({ token: 't1' })).resolves.toEqual({ groupId: 'g1', alreadyMember: false });
+    });
+  });
+
+  test('joinByInvite shares the lookup limit, so tokens can be tried no faster there', async () => {
+    mockDb.groupInvite.findUnique.mockResolvedValue(null);
+    const api = await caller('guesser');
+    for (let i = 0; i < 30; i++) {
+      await expect(api.joinByInvite({ token: `t${i}` })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    }
+    await expect(api.joinByInvite({ token: 't31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+    await expect(api.getInvite({ token: 't31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
   });
 
   test('getInvite returns the group name, inviter and member count', async () => {

@@ -7,6 +7,7 @@ import { processReceiptImage } from '../../lib/receipt-processor';
 import { guestScanQuotas, spendBudget } from '../../lib/receipt-limits';
 import { logger } from '../../lib/logger';
 import { checkRateLimit, checkTokenRateLimit } from '../../lib/rate-limit';
+import { newShareToken } from '../../lib/share-token';
 import { checkClaimWriteRateLimit, checkSessionReadRateLimit } from '../../lib/guest-session-limits';
 import { getClientIp } from '../../lib/client-ip';
 import { guestTransaction } from '../../lib/guest-transaction';
@@ -160,12 +161,12 @@ function claimConflicts(
 }
 
 /**
- * A share token as sent by the client. Real ones are 25-character cuids; the cap bounds the
+ * A share token as sent by the client. Real ones are 43 characters (newShareToken); the cap bounds the
  * rate-limit keys built from a token before the session is looked up (a made-up token makes a
  * new key on every request), without a database read in front of the limiter (#208).
  */
 const shareTokenSchema = z.string().max(64);
-/** A receipt id as sent by the client: a cuid, capped like a share token (getReceiptItems builds a limiter key from it). */
+/** A receipt id as sent by the client: a share token for a guest upload, else a cuid, capped like a share token (getReceiptItems builds a limiter key from it). */
 const receiptIdSchema = z.string().max(64);
 
 /** The index of the person a request targets by id (see findTargetIndex); CONFLICT when they're gone. */
@@ -518,6 +519,7 @@ export const guestRouter = createTRPCRouter({
         const receiptId = await lockReceiptForSplit(tx, input.receiptId, ctx.session?.user?.id);
         return tx.guestSplit.create({
           data: {
+            shareToken: newShareToken(),
             ...(receiptId !== undefined ? { receiptId, receiptShared: true } : {}),
             // The bill from the items and the tip, not the scanned subtotal and total (#408): what
             // people's totals add up to once every item has someone
@@ -689,6 +691,7 @@ export const guestRouter = createTRPCRouter({
         const receiptId = await lockReceiptForSplit(tx, input.receiptId, ctx.session?.user?.id);
         return tx.guestSplit.create({
           data: {
+            shareToken: newShareToken(),
             ...(receiptId !== undefined ? { receiptId, receiptShared: true } : {}),
             // The bill from the items and the tip sent, not the scanned subtotal and total (#408)
             receiptData: {

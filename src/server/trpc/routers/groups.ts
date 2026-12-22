@@ -10,11 +10,12 @@ import { removeReceiptFiles } from '../../lib/receipt-cleanup';
 import { mergePlaceholderIntoUser } from '../../lib/placeholder-merge';
 import { notDeleted } from '../../lib/soft-delete';
 import { checkRateLimit } from '../../lib/rate-limit';
+import { newShareToken } from '../../lib/share-token';
 import { normalizeGuestName } from '@/lib/guest-session';
 
-// Invite tokens are cuids (25 characters); a defensive bound so oversized input never reaches the lookup.
+// Invite tokens are 43 characters (newShareToken), or 25 for ones made before that; a defensive bound so oversized input never reaches the lookup.
 const inviteTokenSchema = z.string().max(64);
-// getInvite answers whether a token is live without using it up, so cap how fast one account can ask.
+// getInvite and joinByInvite both answer whether a token is live, so cap how fast one account can ask either.
 const INVITE_LOOKUP_LIMIT = 30;
 const INVITE_LOOKUP_WINDOW_MS = 60 * 1000;
 
@@ -338,6 +339,7 @@ export const groupsRouter = createTRPCRouter({
       const invite = await ctx.db.groupInvite.create({
         data: {
           groupId: input.groupId,
+          token: newShareToken(),
           createdById: ctx.user.id,
           ...(input.email !== undefined ? { email: input.email } : {}),
           ...(input.placeholderUserId !== undefined ? { placeholderUserId: input.placeholderUserId } : {}),
@@ -351,21 +353,20 @@ export const groupsRouter = createTRPCRouter({
   // holds the token sees it, which is less than the token already gives them
   // (joining the group). null when joinByInvite would refuse the token.
   getInvite: protectedProcedure.input(z.object({ token: inviteTokenSchema })).query(async ({ ctx, input }) => {
-    if (!checkRateLimit(`invite-lookup:${ctx.user.id}`, INVITE_LOOKUP_LIMIT, INVITE_LOOKUP_WINDOW_MS).allowed) {
-      throw new AppError('TOO_MANY_REQUESTS', 'inviteLookupRateLimited');
-    }
+    spendInviteLookup(ctx.user.id);
     const invite = await ctx.db.groupInvite.findUnique({
       where: { token: input.token },
       select: {
         usedAt: true,
         expiresAt: true,
         groupId: true,
+        createdById: true,
         placeholderUserId: true,
         group: { select: { name: true, _count: { select: { members: { where: { removedAt: null } } } } } },
         createdBy: { select: { name: true, isPlaceholder: true, suspendedAt: true } },
       },
     });
-    if (!invite || !isRedeemable(invite)) return null;
+    if (!invite || !isRedeemable(invite) || (await inviterLeft(ctx.db, invite))) return null;
     // Name only an active account: a deleted one becomes a placeholder named "Deleted user",
     // and a suspended one shouldn't be vouching for anything.
     const inviter = invite.createdBy;
@@ -388,6 +389,7 @@ export const groupsRouter = createTRPCRouter({
   }),
 
   joinByInvite: protectedProcedure.input(z.object({ token: inviteTokenSchema })).mutation(async ({ ctx, input }) => {
+    spendInviteLookup(ctx.user.id);
     const invite = await ctx.db.groupInvite.findUnique({
       where: { token: input.token },
     });
@@ -416,7 +418,7 @@ export const groupsRouter = createTRPCRouter({
     if (member && invite.usedById === ctx.user.id) {
       return { groupId: invite.groupId, alreadyMember: true };
     }
-    if (!isRedeemable(invite)) {
+    if (!isRedeemable(invite) || (await inviterLeft(ctx.db, invite))) {
       throw new AppError('NOT_FOUND', 'inviteInvalid');
     }
     if (member) {
@@ -971,6 +973,29 @@ export const groupsRouter = createTRPCRouter({
       return { success: true };
     }),
 });
+
+/** Counts one invite lookup against the account's limit, which getInvite and joinByInvite share. */
+function spendInviteLookup(userId: string) {
+  if (!checkRateLimit(`invite-lookup:${userId}`, INVITE_LOOKUP_LIMIT, INVITE_LOOKUP_WINDOW_MS).allowed) {
+    throw new AppError('TOO_MANY_REQUESTS', 'inviteLookupRateLimited');
+  }
+}
+
+/**
+ * Whether whoever made the invite has left the group or been removed since: their links stop
+ * working, so they can't come back with one made beforehand. False when nobody is recorded (an
+ * invite from before that was kept); those last a week at most.
+ */
+async function inviterLeft(
+  db: Pick<Prisma.TransactionClient, 'groupMember'>,
+  invite: { groupId: string; createdById: string | null },
+) {
+  if (!invite.createdById) return false;
+  const member = await db.groupMember.findUnique({
+    where: { userId_groupId: { userId: invite.createdById, groupId: invite.groupId } },
+  });
+  return !member || member.removedAt !== null;
+}
 
 /** Whether an invite can still be used to join: not used yet and not expired. */
 function isRedeemable(invite: { usedAt: Date | null; expiresAt: Date }) {

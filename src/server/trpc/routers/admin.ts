@@ -57,6 +57,7 @@ import { isAdmin } from '@/server/lib/admin-email';
 import { REGISTRATION_MODES, readRegistrationMode } from '@/server/lib/registration-mode';
 import { isGuestUploadsForcedOff, readGuestUploadsSetting, saveGuestUploadsSetting } from '@/server/lib/guest-uploads';
 import { dropFromPendingReceipts } from '@/server/lib/pending-receipts';
+import { newShareToken } from '@/server/lib/share-token';
 
 // How long a successful Meridian login waits for the proxy start attempt.
 const MERIDIAN_LOGIN_START_WAIT_MS = 15_000;
@@ -716,6 +717,7 @@ export const adminRouter = createTRPCRouter({
 
       const invite = await ctx.db.systemInvite.create({
         data: {
+          code: newShareToken(),
           ...(input.label !== undefined ? { label: input.label } : {}),
           expiresAt,
         },

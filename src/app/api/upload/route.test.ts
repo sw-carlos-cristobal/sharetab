@@ -115,6 +115,9 @@ describe('POST /api/upload?guest=true', () => {
     expect(res.status).toBe(200);
     expect(writeFile).toHaveBeenCalledOnce();
     expect(auth).not.toHaveBeenCalled();
+    // Whoever knows a guest receipt's id can scan and read it
+    const { data } = mockDb.receipt.create.mock.calls[0]![0] as { data: { id?: string } };
+    expect(data.id).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 });
 
