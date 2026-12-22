@@ -13,5 +13,12 @@
     "intro": "Lösenordet för ShareTab-kontot {email} har just ändrats, och alla enheter som var inloggade före ändringen har loggats ut.",
     "notYou": "Om det inte var du, återställ ditt lösenord nu och meddela din ShareTab-administratör.",
     "action": "Återställ lösenordet"
+  },
+  "passwordRemoved": {
+    "subject": "Ditt lösenord för ShareTab har tagits bort",
+    "heading": "Ditt lösenord har tagits bort",
+    "intro": "Någon loggade just in på ShareTab-kontot {email} med en länk via e-post för första gången. Ingen hade bekräftat adressen tidigare, så kontots lösenord togs bort och alla andra enheter loggades ut.",
+    "next": "Du kan fortsätta logga in med länkar via e-post eller välja ett nytt lösenord.",
+    "action": "Välj ett nytt lösenord"
   }
 }

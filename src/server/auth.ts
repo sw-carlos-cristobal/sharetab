@@ -13,9 +13,11 @@ import { parseAuthConfig } from './lib/auth-config';
 import { GOOGLE_PROVIDER_ID, checkGoogleSignIn, googleProviderOptions } from './lib/google-sign-in';
 import { OIDC_PROVIDER_ID, checkOidcSignIn, mapOidcProfile } from './lib/oidc-sign-in';
 import { authorizeCredentials } from './lib/password-credentials';
+import { checkMagicLinkRequest, checkMagicLinkSignIn } from './lib/magic-link-sign-in';
 import { sessionCookieSubject } from './lib/session-cookie';
 import { markPasswordVersionUnread } from './lib/session-endpoint';
 import { readEmailVerified } from './lib/sign-in-identity';
+import { ACCOUNT_SUSPENDED_URL, isSuspendedSignIn } from './lib/suspended-sign-in';
 import { findUserByEmail } from './lib/user-email';
 
 const authConfig = parseAuthConfig(process.env);
@@ -143,29 +145,49 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     },
   },
   callbacks: {
-    async signIn({ user, account, profile }): Promise<boolean | string> {
+    async signIn({ user, account, profile, email }): Promise<boolean | string> {
+      // Only the magic-link provider has this type. Runs once to send a link and again to open it
+      if (account?.type === 'email') {
+        const address = account.providerAccountId;
+        if (email?.verificationRequest) return checkMagicLinkRequest(db, { email: address, headers: await headers() });
+        return checkMagicLinkSignIn(db, { email: address, passwordLogin: authConfig.passwordLogin });
+      }
+
+      // A policy's own refusal comes first, so it keeps its message
+      const unlessSuspended = async (policy: Promise<true | string>) => {
+        const answer = await policy;
+        if (answer !== true || !account) return answer;
+        const { provider, providerAccountId } = account;
+        const suspended = await isSuspendedSignIn(db, { provider, providerAccountId, email: user.email ?? null });
+        return suspended ? ACCOUNT_SUSPENDED_URL : true;
+      };
+
       if (account?.provider === GOOGLE_PROVIDER_ID) {
-        return checkGoogleSignIn(db, {
-          providerAccountId: account.providerAccountId,
-          email: user.email ?? null,
-          // Claims from Google's ID token.
-          claims: profile ?? {},
-          sessionUserId: await sessionCookieUserId(),
-          adminEmail: process.env.ADMIN_EMAIL,
-        });
+        return unlessSuspended(
+          checkGoogleSignIn(db, {
+            providerAccountId: account.providerAccountId,
+            email: user.email ?? null,
+            // Claims from Google's ID token.
+            claims: profile ?? {},
+            sessionUserId: await sessionCookieUserId(),
+            adminEmail: process.env.ADMIN_EMAIL,
+          }),
+        );
       }
 
       if (account?.provider === OIDC_PROVIDER_ID && authConfig.oidc) {
-        return checkOidcSignIn(db, {
-          providerAccountId: account.providerAccountId,
-          email: user.email ?? null,
-          // Raw claims from the UserInfo endpoint (see `idToken: false` above).
-          emailVerified: readEmailVerified(profile ?? {}),
-          sessionUserId: await sessionCookieUserId(),
-          autoRegister: authConfig.oidc.autoRegister,
-          allowEmailLinking: authConfig.oidc.allowEmailLinking,
-          passwordLogin: authConfig.passwordLogin,
-        });
+        return unlessSuspended(
+          checkOidcSignIn(db, {
+            providerAccountId: account.providerAccountId,
+            email: user.email ?? null,
+            // Raw claims from the UserInfo endpoint (see `idToken: false` above).
+            emailVerified: readEmailVerified(profile ?? {}),
+            sessionUserId: await sessionCookieUserId(),
+            autoRegister: authConfig.oidc.autoRegister,
+            allowEmailLinking: authConfig.oidc.allowEmailLinking,
+            passwordLogin: authConfig.passwordLogin,
+          }),
+        );
       }
 
       return true;
@@ -184,8 +206,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           const fresh = await db.user.findUnique({
             where: { id: token.id as string },
-            select: { name: true, locale: true, passwordChangedAt: true },
+            select: { name: true, locale: true, passwordChangedAt: true, suspendedAt: true },
           });
+          // An admin suspended the account, or deleted it (which sets this too). Every
+          // caller of auth() comes through here, the upload and photo routes included
+          if (fresh?.suspendedAt) return null;
           // A password reset or change ends every session signed in under an earlier password
           // (#397), including a sign-in that checked the old password while the change committed.
           // Null makes auth() report no session and the session endpoint clear the cookie.

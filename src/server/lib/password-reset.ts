@@ -24,7 +24,7 @@ import { AppError } from './app-error';
 import { isTransactionManagerError } from './guest-transaction';
 import { logger } from './logger';
 import { createMailTransport, mailFrom, publicBaseUrl } from './mailer';
-import { passwordChangedEmail, passwordResetEmail } from './password-reset-email';
+import { passwordChangedEmail, passwordRemovedEmail, passwordResetEmail } from './password-reset-email';
 import { checkRateLimit, refundRateLimit } from './rate-limit';
 import { AmbiguousEmailError, findUserByEmail } from './user-email';
 
@@ -217,5 +217,18 @@ export async function emailPasswordChanged(user: { email: string; locale: string
     from: mailFrom(),
     to: user.email,
     ...passwordChangedEmail(locale, { email: user.email, resetUrl: `${publicBaseUrl()}/${locale}/forgot-password` }),
+  });
+}
+
+/**
+ * Tells an account its password was removed by its first magic link (`checkMagicLinkSignIn`), with
+ * a way to set a new one.
+ */
+export async function emailPasswordRemoved(user: { email: string; locale: string }) {
+  const locale = localeOf(user);
+  await createMailTransport().sendMail({
+    from: mailFrom(),
+    to: user.email,
+    ...passwordRemovedEmail(locale, { email: user.email, resetUrl: `${publicBaseUrl()}/${locale}/forgot-password` }),
   });
 }

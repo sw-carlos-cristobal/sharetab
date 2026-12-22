@@ -13,5 +13,12 @@
     "intro": "Das Passwort für das ShareTab-Konto {email} wurde gerade geändert, und alle Geräte, die vor der Änderung angemeldet waren, wurden abgemeldet.",
     "notYou": "Wenn Sie das nicht waren, setzen Sie Ihr Passwort jetzt zurück und informieren Sie Ihren ShareTab-Administrator.",
     "action": "Passwort zurücksetzen"
+  },
+  "passwordRemoved": {
+    "subject": "Ihr ShareTab-Passwort wurde entfernt",
+    "heading": "Ihr Passwort wurde entfernt",
+    "intro": "Beim ShareTab-Konto {email} hat sich gerade zum ersten Mal jemand mit einem Link aus einer E-Mail angemeldet. Bisher hatte niemand diese Adresse bestätigt. Deshalb wurde das Passwort des Kontos entfernt, und alle anderen Geräte wurden abgemeldet.",
+    "next": "Sie können sich weiterhin mit Links per E-Mail anmelden oder ein neues Passwort wählen.",
+    "action": "Neues Passwort festlegen"
   }
 }

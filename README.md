@@ -326,6 +326,12 @@ Each push to `main` starts an image build; each build that passes its smoke test
 
 Each push to `main` also gets a GitHub release named `Build YYYY.MM.DD.N-<sha>` listing the changes since the previous build; see [Releases](../../releases). The `stable` git tag normally marks the commit `:stable` was built from ([browse it](../../tree/stable)); after a failed promotion (see [Releases](#releases)) the tag and the image can point at different commits. ShareTab no longer publishes numbered (semver) versions; the last was v0.8.0.
 
+### Sign-in checks
+
+- A suspended account can no longer sign in, and any session it still has ends the next time ShareTab checks it. The login page says the account is suspended.
+- The first time an account with a password is opened with an emailed sign-in link, ShareTab removes that password and signs its other devices out, because registration never confirmed the address. The account gets an email with a link to choose a new password. This happens once per account; people who only use passwords aren't affected.
+- Emailed sign-in links are now limited (see [Rate Limiting](#rate-limiting)).
+
 ### Bundled database settings (#419)
 
 - A changed `DB_PASSWORD` now takes effect when the container is next recreated (on Unraid, edit it and click **Apply**; with Compose, `docker compose up -d`; a plain restart keeps the old setting): the bundled database's user gets the new password. Before, the container couldn't sign in to its own database and restarted over and over.
@@ -594,6 +600,8 @@ Sign in through your own identity provider (IdP): Authentik, Authelia, Keycloak,
 | `EMAIL_SERVER_PASSWORD` | SMTP password or app password.                                                                                                                                       |
 | `EMAIL_FROM`            | From address for sent emails.                                                                                                                                        |
 
+An emailed sign-in link also confirms the account's address. If the account already had a password, set at registration before anyone confirmed the address, the first link removes it, ends the sessions signed in with it, and emails the account a link to choose a new one (while password sign-in is on).
+
 ### Forgotten passwords
 
 With email configured, **Forgot password?** on the login page (and on the Settings page's password card) emails a link to choose a new password. The link works once and expires after 1 hour; asking again replaces the earlier link. The page answers the same way whether or not the address has an account, so it can't be used to find out who has one, and an account gets at most 5 of these links an hour, ones whose email couldn't be sent included (more requests get the same answer, but no new link; the count is kept in memory, so a restart resets it). The link is built from `NEXTAUTH_URL`, never from the address the request came from, so set it to your instance's public URL, with its `http://` or `https://` (an `AUTH_URL`, if you add one, wins, as it does for sign-in; a value that isn't an http(s) URL stops the emails, logged as `mail.public_url_invalid`); the log warns when a link would point at `localhost` or use plain `http`. Accounts made with a magic link, SSO or Google can use it to add a password.
@@ -647,6 +655,8 @@ Only failed password sign-ins count toward the two login limits, and a successfu
 Quick Split counts as a guest upload and scan whether or not you're signed in. Every receipt scan, guest or signed in, also counts toward `AI_GLOBAL_LIMIT` (the admin dashboard's provider test isn't counted), so it bounds what the instance spends on its AI provider even when anyone can create an account: once it's used up, scans are refused for everyone until an hour has passed since the first scan of that window. It caps guest scans too. The guest and overall windows each start at their own first scan attempt, so guests can take up to twice `GUEST_AI_GLOBAL_LIMIT` from a single window of `AI_GLOBAL_LIMIT`: at the defaults, that can be all of it. Set `AI_GLOBAL_LIMIT` above twice `GUEST_AI_GLOBAL_LIMIT` to keep scans for signed-in users.
 
 Password resets have their own limits: 20 reset requests per client IP an hour and 30 reset link submissions per client IP in 15 minutes (`PASSWORD_RESET_RATE_LIMIT_MAX` sets both; unset keeps these defaults), and at most 5 reset emails per account an hour (fixed). Like the other limits, they're counted in memory and reset when ShareTab restarts.
+
+Emailed sign-in links have fixed limits too, per hour: 5 to one address, 20 for one client IP, and 100 for the whole instance. Over any of them the login page asks to try again in an hour.
 
 The client IP comes from the `cf-connecting-ip`, `x-real-ip`, or `x-forwarded-for` header, in that order. When a request has none of them, Next.js fills in `x-forwarded-for` with the address of whatever connected to ShareTab. So for per-IP limits to work in production:
 

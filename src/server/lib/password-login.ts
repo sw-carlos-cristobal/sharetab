@@ -12,7 +12,7 @@ import { parseAuthConfig } from './auth-config';
 import { logger } from './logger';
 import { checkRateLimit, clearRateLimit, parsePositiveInt, refundRateLimit } from './rate-limit';
 import { getClientIp, FALLBACK_IP } from './client-ip';
-import { AmbiguousEmailError, findUserByEmail } from './user-email';
+import { AmbiguousEmailError, MAX_EMAIL_LENGTH, findUserByEmail } from './user-email';
 
 /**
  * A sign-in refused by a login limit, which lifts in `retryAfterMs`. `password-credentials.ts`
@@ -28,6 +28,24 @@ export class LoginRateLimited extends Error {
     this.retryAfterMs = retryAfterMs;
   }
 }
+
+/**
+ * The right password for a suspended account. `password-credentials.ts` turns it into the code
+ * the login page reads, as for LoginRateLimited.
+ */
+export class AccountSuspended extends Error {
+  constructor() {
+    super('This account is suspended');
+    this.name = 'AccountSuspended';
+  }
+}
+
+/**
+ * Checked in place of a password hash when there's none to check, so the answer takes as long
+ * for an address with no account as for a wrong password. Of a random string nobody has, at the
+ * cost registration and resets use.
+ */
+const NO_ACCOUNT_HASH = '$2b$12$n6XwyWRnptBPWyseRxMRhumQw7othIO/RhfLLVeir5I/YW3sdd5W.';
 
 /** Refuses the password routes while password sign-in is off (`DISABLE_PASSWORD_LOGIN`). */
 export function requirePasswordLogin() {
@@ -68,7 +86,7 @@ export function passwordChangeGuessKey(userId: string): string {
 }
 
 const loginSchema = z.object({
-  email: z.string().email(),
+  email: z.string().email().max(MAX_EMAIL_LENGTH),
   password: z.string().min(8),
 });
 
@@ -118,7 +136,10 @@ export async function authorizePasswordLogin(credentials: unknown, headers: Head
   let valid;
   try {
     user = await findUserByEmail(db, parsed.data.email);
-    if (!user?.passwordHash) return null;
+    if (!user?.passwordHash) {
+      await bcrypt.compare(parsed.data.password, NO_ACCOUNT_HASH);
+      return null;
+    }
     valid = await bcrypt.compare(parsed.data.password, user.passwordHash);
   } catch (error) {
     if (error instanceof AmbiguousEmailError) {
@@ -141,6 +162,11 @@ export async function authorizePasswordLogin(credentials: unknown, headers: Head
   // account of one's own can't reset the count of guesses at other addresses.
   clearRateLimit(emailKey);
   if (ipKey) refundRateLimit(ipKey);
+
+  if (user.suspendedAt) {
+    logger.warn('auth.login_failed', { email: parsed.data.email, reason: 'suspended' });
+    throw new AccountSuspended();
+  }
 
   logger.info('auth.login', { userId: user.id, email: user.email });
   return {

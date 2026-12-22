@@ -29,6 +29,15 @@ export function readResetLink(email: string): string | null {
   return null;
 }
 
+/** The newest magic link mock-smtp received for this address, from the message's plain text. */
+export function readMagicLink(email: string): string | null {
+  for (const message of mailTo(email)) {
+    const link = message.match(/https?:\/\/[^\s"<]+\/api\/auth\/callback\/nodemailer\?[^\s"<]+/);
+    if (link) return link[0].replace(/&amp;/g, '&');
+  }
+  return null;
+}
+
 /** How many "your password was changed" emails mock-smtp received for this address. */
 export function passwordChangedEmails(email: string): number {
   return mailTo(email).filter((message) => /^Subject: Your ShareTab password was changed\r?$/m.test(message)).length;

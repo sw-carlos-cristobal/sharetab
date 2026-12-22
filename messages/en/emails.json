@@ -13,5 +13,12 @@
     "intro": "The password for the ShareTab account {email} was just changed, and every device signed in to it before the change was signed out.",
     "notYou": "If you didn't do this, reset your password now and tell your ShareTab administrator.",
     "action": "Reset your password"
+  },
+  "passwordRemoved": {
+    "subject": "Your ShareTab password was removed",
+    "heading": "Your password was removed",
+    "intro": "Someone just signed in to the ShareTab account {email} with an emailed link for the first time. Nobody had confirmed this address before, so the password set on the account was removed and every other device was signed out.",
+    "next": "You can keep signing in with emailed links, or choose a new password.",
+    "action": "Choose a new password"
   }
 }

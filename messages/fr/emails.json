@@ -13,5 +13,12 @@
     "intro": "Le mot de passe du compte ShareTab {email} vient d’être modifié, et tous les appareils connectés avant ce changement ont été déconnectés.",
     "notYou": "Si vous n’êtes pas à l’origine de ce changement, réinitialisez votre mot de passe maintenant et prévenez votre administrateur ShareTab.",
     "action": "Réinitialiser le mot de passe"
+  },
+  "passwordRemoved": {
+    "subject": "Votre mot de passe ShareTab a été supprimé",
+    "heading": "Votre mot de passe a été supprimé",
+    "intro": "Une première connexion au compte ShareTab {email} vient d’avoir lieu avec un lien envoyé par e-mail. Personne n’avait encore confirmé cette adresse : le mot de passe du compte a donc été supprimé et tous les autres appareils ont été déconnectés.",
+    "next": "Vous pouvez continuer à vous connecter avec des liens envoyés par e-mail ou choisir un nouveau mot de passe.",
+    "action": "Choisir un nouveau mot de passe"
   }
 }
