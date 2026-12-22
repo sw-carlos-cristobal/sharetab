@@ -13,5 +13,12 @@
     "intro": "A senha da conta do ShareTab {email} acabou de ser alterada, e todos os dispositivos conectados antes da alteração foram desconectados.",
     "notYou": "Se não foi você, redefina sua senha agora e avise o administrador do ShareTab.",
     "action": "Redefinir a senha"
+  },
+  "passwordRemoved": {
+    "subject": "Sua senha do ShareTab foi removida",
+    "heading": "Sua senha foi removida",
+    "intro": "Alguém acabou de entrar pela primeira vez na conta do ShareTab {email} com um link enviado por e-mail. Ninguém havia confirmado este endereço antes, então a senha da conta foi removida e todos os outros dispositivos foram desconectados.",
+    "next": "Você pode continuar entrando com links enviados por e-mail ou escolher uma nova senha.",
+    "action": "Escolher uma nova senha"
   }
 }

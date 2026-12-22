@@ -8,7 +8,7 @@ import { locales } from '@/i18n/routing';
 import { stripUndefined } from '../../lib/strip-undefined';
 import { parseAuthConfig } from '../../lib/auth-config';
 import { readRegistrationMode } from '../../lib/registration-mode';
-import { findUsersByEmail } from '../../lib/user-email';
+import { MAX_EMAIL_LENGTH, findUsersByEmail } from '../../lib/user-email';
 import { logger } from '../../lib/logger';
 import {
   emailPasswordChanged,
@@ -100,7 +100,7 @@ export const authRouter = createTRPCRouter({
     .input(
       z.object({
         name: z.string().trim().min(1).max(100),
-        email: z.string().email(),
+        email: z.string().email().max(MAX_EMAIL_LENGTH),
         password: newPasswordSchema,
         inviteCode: z.string().optional(),
       }),

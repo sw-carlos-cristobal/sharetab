@@ -9,6 +9,9 @@
 
 import type { PrismaClient } from '@/generated/prisma/client';
 
+/** The longest an email address can be (RFC 5321). Anything longer is refused before it becomes a limiter key or a log line. */
+export const MAX_EMAIL_LENGTH = 254;
+
 /** Several accounts share this address ignoring case, and none matches it exactly. */
 export class AmbiguousEmailError extends Error {
   constructor() {

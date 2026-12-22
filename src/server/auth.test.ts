@@ -45,6 +45,17 @@ vi.mock('./lib/oidc-sign-in', async (importOriginal) => ({
   checkOidcSignIn,
 }));
 
+const { checkMagicLinkRequest, checkMagicLinkSignIn, isSuspendedSignIn } = vi.hoisted(() => ({
+  checkMagicLinkRequest: vi.fn(),
+  checkMagicLinkSignIn: vi.fn(),
+  isSuspendedSignIn: vi.fn(),
+}));
+vi.mock('./lib/magic-link-sign-in', () => ({ checkMagicLinkRequest, checkMagicLinkSignIn }));
+vi.mock('./lib/suspended-sign-in', () => ({
+  ACCOUNT_SUSPENDED_URL: '/login?error=AccountSuspended',
+  isSuspendedSignIn,
+}));
+
 interface CapturedProvider {
   id: string;
   profile?: (claims: Record<string, unknown>) => unknown;
@@ -118,6 +129,7 @@ beforeEach(() => {
   sessionCookieSubject.mockResolvedValue(null);
   requestHeaders.value = new Headers();
   checkGoogleSignIn.mockResolvedValue(true);
+  isSuspendedSignIn.mockResolvedValue(false);
   checkOidcSignIn.mockResolvedValue(true);
 });
 
@@ -355,16 +367,62 @@ describe('signIn callback', () => {
     expect(checkOidcSignIn).not.toHaveBeenCalled();
   });
 
-  test('leaves password and magic-link sign-ins to their providers', async () => {
+  test('leaves password sign-ins to their provider', async () => {
     const config = await loadAuth({ ...GOOGLE_ENV, ...OIDC_ENV });
-    for (const provider of ['credentials', 'nodemailer']) {
-      expect(
-        await config.callbacks.signIn({ user: { id: 'u1' }, account: { provider, providerAccountId: 'u1' } }),
-      ).toBe(true);
-    }
+    expect(
+      await config.callbacks.signIn({
+        user: { id: 'u1' },
+        account: { provider: 'credentials', providerAccountId: 'u1', type: 'credentials' },
+      }),
+    ).toBe(true);
     expect(checkGoogleSignIn).not.toHaveBeenCalled();
     expect(checkOidcSignIn).not.toHaveBeenCalled();
+    expect(isSuspendedSignIn).not.toHaveBeenCalled();
     expect(authMock).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['Google', GOOGLE_ENV, googleSignIn],
+    ['OIDC', OIDC_ENV, oidcSignIn],
+  ])('refuses a suspended account through %s, once its policy allows the sign-in', async (_name, env, attempt) => {
+    const config = await loadAuth(env);
+    isSuspendedSignIn.mockResolvedValue(true);
+    expect(await config.callbacks.signIn(attempt)).toBe('/login?error=AccountSuspended');
+    expect(isSuspendedSignIn).toHaveBeenCalledWith(db, { ...attempt.account, email: attempt.user.email });
+    // A refusal by the policy keeps its own reason
+    checkGoogleSignIn.mockResolvedValue('/login?error=GoogleSessionActive');
+    checkOidcSignIn.mockResolvedValue('/login?error=OidcSessionActive');
+    expect(await config.callbacks.signIn(attempt)).toMatch(/SessionActive$/);
+  });
+
+  describe('magic links', () => {
+    const link = {
+      user: { id: 'u1', email: 'alice@example.com' },
+      account: { provider: 'nodemailer', providerAccountId: 'alice@example.com', type: 'email' },
+    };
+
+    test('a request for one goes through the limits, not the sign-in check', async () => {
+      const config = await loadAuth();
+      requestHeaders.value = new Headers({ 'x-real-ip': '203.0.113.7' });
+      checkMagicLinkRequest.mockResolvedValue('/login?error=MagicLinkRateLimited');
+      expect(await config.callbacks.signIn({ ...link, email: { verificationRequest: true } })).toBe(
+        '/login?error=MagicLinkRateLimited',
+      );
+      // The address it's sent to, which Auth.js normalized, not the stored one
+      expect(checkMagicLinkRequest).toHaveBeenCalledWith(db, {
+        email: 'alice@example.com',
+        headers: requestHeaders.value,
+      });
+      expect(checkMagicLinkSignIn).not.toHaveBeenCalled();
+    });
+
+    test('opening one goes through the sign-in check', async () => {
+      const config = await loadAuth({ ...OIDC_ENV, DISABLE_PASSWORD_LOGIN: 'true' });
+      checkMagicLinkSignIn.mockResolvedValue('/login?error=AccountSuspended');
+      expect(await config.callbacks.signIn(link)).toBe('/login?error=AccountSuspended');
+      expect(checkMagicLinkSignIn).toHaveBeenCalledWith(db, { email: 'alice@example.com', passwordLogin: false });
+      expect(checkMagicLinkRequest).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -419,7 +477,7 @@ describe('jwt callback', () => {
     });
     expect(db.user.findUnique).toHaveBeenCalledWith({
       where: { id: 'u1' },
-      select: { name: true, locale: true, passwordChangedAt: true },
+      select: { name: true, locale: true, passwordChangedAt: true, suspendedAt: true },
     });
   });
 
@@ -474,6 +532,19 @@ describe('jwt callback', () => {
     const config = await loadAuth();
     db.user.findUnique.mockResolvedValue({ name: 'Ada', locale: 'en', passwordChangedAt: new Date(2_000) });
     expect(await config.callbacks.jwt({ token: { id: 'u1', passwordStamp: 3_000 } })).toBeNull();
+  });
+
+  test("ends a suspended or deleted account's session, and any sign-in to it", async () => {
+    const config = await loadAuth();
+    db.user.findUnique.mockResolvedValue({
+      name: 'Ada',
+      locale: 'en',
+      passwordChangedAt: null,
+      suspendedAt: new Date(),
+    });
+    expect(await config.callbacks.jwt({ token: { id: 'u1', passwordStamp: 0 } })).toBeNull();
+    expect(await config.callbacks.jwt({ token: {}, user: { id: 'u1', name: 'Ada' } })).toBeNull();
+    expect(markPasswordVersionUnread).not.toHaveBeenCalled();
   });
 
   test('keeps a session signed in under the current password', async () => {

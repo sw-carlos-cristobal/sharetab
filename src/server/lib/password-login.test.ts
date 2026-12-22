@@ -15,7 +15,8 @@ vi.mock('bcryptjs', () => ({
   default: { compare: vi.fn(async (password: string) => password === 'password123') },
 }));
 
-const { LoginRateLimited, authorizePasswordLogin, loginRateLimitKey } = await import('./password-login');
+const { AccountSuspended, LoginRateLimited, authorizePasswordLogin, loginRateLimitKey } =
+  await import('./password-login');
 const bcrypt = (await import('bcryptjs')).default;
 const { logger } = await import('@/server/lib/logger');
 
@@ -27,6 +28,7 @@ const BOB = {
   locale: 'en',
   passwordHash: 'hash',
   passwordChangedAt: new Date('2026-10-01T00:00:00Z') as Date | null,
+  suspendedAt: null as Date | null,
 };
 
 function usersFound(rows: (typeof BOB)[]) {
@@ -99,6 +101,29 @@ describe('authorizePasswordLogin', () => {
     usersFound([]);
     await expect(signIn('nobody@example.com', RIGHT)).resolves.toBeNull();
     await expect(authorizePasswordLogin({ email: 'not-an-email', password: 'x' }, new Headers())).resolves.toBeNull();
+  });
+
+  test('refuses an address longer than any real one before looking it up or counting it', async () => {
+    const long = `${'a'.repeat(250)}@example.com`;
+    for (let i = 0; i < 10; i++) await expect(signIn(long, RIGHT)).resolves.toBeNull();
+    expect(mockDb.$queryRaw).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
+  test('an address with no account, or none with a password, costs a password check too', async () => {
+    usersFound([]);
+    await expect(signIn(newEmail(), RIGHT)).resolves.toBeNull();
+    usersFound([{ ...BOB, passwordHash: null as unknown as string }]);
+    await expect(signIn(newEmail(), RIGHT)).resolves.toBeNull();
+    expect(bcrypt.compare).toHaveBeenCalledTimes(2);
+    // A hash of the cost registration uses, so both take as long as a wrong password
+    for (const [, hash] of vi.mocked(bcrypt.compare).mock.calls) expect(hash).toMatch(/^\$2[aby]\$12\$.{53}$/);
+  });
+
+  test('refuses a suspended account, telling only someone with its password', async () => {
+    usersFound([{ ...BOB, suspendedAt: new Date() }]);
+    await expect(signIn(newEmail(), RIGHT)).rejects.toBeInstanceOf(AccountSuspended);
+    await expect(signIn(newEmail(), WRONG)).resolves.toBeNull();
   });
 });
 
