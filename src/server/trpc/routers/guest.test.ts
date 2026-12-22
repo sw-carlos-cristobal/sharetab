@@ -1414,6 +1414,20 @@ describe("a split's bill adds up to what everyone owes (#408)", () => {
     expect(sumOwed(summary!)).toBe(5620);
   });
 
+  test.each([
+    ['a merchant name', { receiptData: { ...scanned, merchantName: 'x'.repeat(501) } }],
+    ['a date', { receiptData: { ...scanned, date: 'x'.repeat(101) } }],
+    ['a currency', { receiptData: { ...scanned, currency: 'x'.repeat(11) } }],
+    ['an item name', { items: [{ name: 'x'.repeat(501), quantity: 1, unitPrice: 1, totalPrice: 1 }] }],
+    ["a person's name", { people: [{ name: 'x'.repeat(101) }] }],
+    ["an item's people", { assignments: [{ itemIndex: 0, personIndices: Array<number>(101).fill(0) }] }],
+  ])('createSplit refuses %s longer than any real one', async (_label, change) => {
+    const split = { receiptData: scanned, items: edited, people: [{ name: 'Pat' }], assignments: [] };
+    const api = await caller();
+    await expect(api.createSplit({ ...split, ...change })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(mockDb.guestSplit.create).not.toHaveBeenCalled();
+  });
+
   test('createSplit stores the bill from the items when the tip is left as scanned', async () => {
     await (
       await caller()
