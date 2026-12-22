@@ -3,6 +3,7 @@ import type { Prisma } from '@/generated/prisma/client';
 import { AppError } from '@/server/lib/app-error';
 import { createTRPCRouter, protectedProcedure, groupMemberProcedure } from '../init';
 import { stripUndefined } from '../../lib/strip-undefined';
+import { MAX_EMAIL_LENGTH } from '../../lib/user-email';
 import { loadGroupBalances, lockGroupMembers, requireSettledUp } from '../../lib/group-balances';
 import { dropFromPendingReceipts } from '../../lib/pending-receipts';
 import { deleteGroupWithData } from '../../lib/group-delete';
@@ -302,7 +303,7 @@ export const groupsRouter = createTRPCRouter({
     .input(
       z.object({
         groupId: z.string(),
-        email: z.string().email().optional(),
+        email: z.string().email().max(MAX_EMAIL_LENGTH).optional(),
         placeholderUserId: z.string().optional(),
       }),
     )

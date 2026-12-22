@@ -19,6 +19,8 @@ describe('getSignInErrorKey', () => {
     ['OAuthAccountNotLinked', 'accountNotLinked'],
     ['OidcRegistrationDisabled', 'registrationDisabled'],
     ['Verification', 'linkExpired'],
+    ['AccountSuspended', 'accountSuspended'],
+    ['MagicLinkRateLimited', 'tooManyLinks'],
   ])('%s maps to %s', (code, key) => {
     expect(getSignInErrorKey(code)).toBe(key);
   });
