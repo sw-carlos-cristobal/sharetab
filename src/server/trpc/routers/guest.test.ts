@@ -194,7 +194,7 @@ describe('guest.processReceipt and the global AI scan cap (#434)', () => {
 });
 
 describe('share tokens longer than any real one (#208)', () => {
-  // Share tokens are 25-character cuids; 64 leaves room and bounds the limiter keys built from them
+  // Share tokens are 43 characters; 64 leaves room and bounds the limiter keys built from them
   const long = 'x'.repeat(65);
   const personToken = '11111111-1111-4111-8111-111111111111';
   const calls: [string, (api: Awaited<ReturnType<typeof caller>>) => Promise<unknown>][] = [
@@ -1386,7 +1386,9 @@ describe("a split's bill adds up to what everyone owes (#408)", () => {
   const sumOwed = (summary: Owed) => summary.reduce((sum, p) => sum + p.total, 0);
 
   function created() {
-    return (mockDb.guestSplit.create.mock.calls[0]![0] as { data: { receiptData: Bill; summary?: Owed } }).data;
+    return (
+      mockDb.guestSplit.create.mock.calls[0]![0] as { data: { shareToken: string; receiptData: Bill; summary?: Owed } }
+    ).data;
   }
   function finalized() {
     return (mockDb.guestSplit.update.mock.calls.at(-1)![0] as { data: { receiptData: Bill; summary: Owed } }).data;
@@ -1409,7 +1411,8 @@ describe("a split's bill adds up to what everyone owes (#408)", () => {
       ],
       tipOverride: 800,
     });
-    const { receiptData, summary } = created();
+    const { receiptData, summary, shareToken } = created();
+    expect(shareToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(receiptData).toEqual({ ...scanned, subtotal: 4500, tip: 800, total: 5620 });
     expect(sumOwed(summary!)).toBe(5620);
   });
@@ -1456,6 +1459,7 @@ describe("a split's bill adds up to what everyone owes (#408)", () => {
       paidByName: 'Pat',
     });
     expect(created().receiptData).toEqual({ ...scanned, subtotal: 5001, tip: 800, total: 6121 });
+    expect(created().shareToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
   });
 
   test('finalizeSession stores the bill from the items, even for a session saved with the scanned total', async () => {
