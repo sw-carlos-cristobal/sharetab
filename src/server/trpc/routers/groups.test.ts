@@ -490,30 +490,40 @@ describe('invites', () => {
   });
 
   describe('a link whose maker left the group', () => {
-    // Memberships by user: undefined for no row, else its removedAt
-    function memberships(rows: Record<string, Date | null>) {
+    const madeAt = new Date('2026-12-01T12:00:00Z');
+    // Memberships by user: no entry for no row
+    function memberships(rows: Record<string, { joinedAt: Date; removedAt: Date | null }>) {
       mockDb.groupMember.findUnique.mockImplementation(
         async ({ where }: { where: { userId_groupId: { userId: string } } }) => {
           const { userId } = where.userId_groupId;
-          return userId in rows ? { id: `gm-${userId}`, userId, groupId: 'g1', removedAt: rows[userId] } : null;
+          return userId in rows ? { id: `gm-${userId}`, userId, groupId: 'g1', ...rows[userId] } : null;
         },
       );
     }
+    const before = new Date('2026-11-01T12:00:00Z');
+    const after = new Date('2026-12-02T12:00:00Z');
+    const removed = { mallory: { joinedAt: before, removedAt: after } };
     beforeEach(() => {
       mockDb.groupInvite.findUnique.mockResolvedValue({
         ...validInvite(),
         id: 'i1',
         groupId: 'g1',
         createdById: 'mallory',
+        createdAt: madeAt,
       });
       mockDb.groupInvite.updateMany.mockResolvedValue({ count: 1 });
       mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null, isPlaceholder: false });
     });
 
     test.each([
-      ['its maker, removed from the group', 'mallory', { mallory: new Date() }],
+      ['its maker, removed from the group', 'mallory', removed],
       ['its maker, whose membership is gone', 'mallory', {}],
-      ['anyone else', 'bob', { mallory: new Date() }],
+      ['anyone else', 'bob', removed],
+      [
+        'anyone else, once its maker is back through another link',
+        'bob',
+        { mallory: { joinedAt: after, removedAt: null } },
+      ],
     ])('lets nobody in: %s', async (_label, userId, rows) => {
       memberships(rows);
       const api = await caller(userId);
@@ -525,7 +535,7 @@ describe('invites', () => {
     });
 
     test('works while its maker is a member', async () => {
-      memberships({ mallory: null });
+      memberships({ mallory: { joinedAt: before, removedAt: null } });
       mockDb.$queryRaw.mockResolvedValue([{ id: 'bob' }]);
       const api = await caller('bob');
       await expect(api.getInvite({ token: 't1' })).resolves.toMatchObject({ groupName: 'Ski Trip' });
@@ -533,14 +543,19 @@ describe('invites', () => {
     });
   });
 
-  test('joinByInvite shares the lookup limit, so tokens can be tried no faster there', async () => {
-    mockDb.groupInvite.findUnique.mockResolvedValue(null);
+  test('joinByInvite counts a link that matches nothing toward the lookup limit, and not one that does', async () => {
     const api = await caller('guesser');
+    // Opening a link again as a member is no guess, however often
+    mockDb.groupInvite.findUnique.mockResolvedValue({ id: 'i1', groupId: 'g1', usedAt: null, expiresAt: inAWeek() });
+    mockDb.groupMember.findUnique.mockResolvedValue({ id: 'gm-guesser', userId: 'guesser', removedAt: null });
+    for (let i = 0; i < 40; i++) await expect(api.joinByInvite({ token: 't1' })).resolves.toBeDefined();
+
+    mockDb.groupInvite.findUnique.mockResolvedValue(null);
     for (let i = 0; i < 30; i++) {
-      await expect(api.joinByInvite({ token: `t${i}` })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+      await expect(api.joinByInvite({ token: `x${i}` })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     }
-    await expect(api.joinByInvite({ token: 't31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
-    await expect(api.getInvite({ token: 't31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+    await expect(api.joinByInvite({ token: 'x31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
+    await expect(api.getInvite({ token: 'x31' })).rejects.toMatchObject({ code: 'TOO_MANY_REQUESTS' });
   });
 
   test('getInvite returns the group name, inviter and member count', async () => {

@@ -10,13 +10,14 @@ import { deleteGroupWithData } from '../../lib/group-delete';
 import { removeReceiptFiles } from '../../lib/receipt-cleanup';
 import { mergePlaceholderIntoUser } from '../../lib/placeholder-merge';
 import { notDeleted } from '../../lib/soft-delete';
-import { checkRateLimit } from '../../lib/rate-limit';
+import { checkRateLimit, refundRateLimit } from '../../lib/rate-limit';
 import { newShareToken } from '../../lib/share-token';
 import { normalizeGuestName } from '@/lib/guest-session';
 
 // Invite tokens are 43 characters (newShareToken), or 25 for ones made before that; a defensive bound so oversized input never reaches the lookup.
 const inviteTokenSchema = z.string().max(64);
-// getInvite and joinByInvite both answer whether a token is live, so cap how fast one account can ask either.
+// getInvite answers whether a token is live without using it up, so cap how fast one account can ask.
+// joinByInvite answers it too, and counts a token that matches no invite.
 const INVITE_LOOKUP_LIMIT = 30;
 const INVITE_LOOKUP_WINDOW_MS = 60 * 1000;
 
@@ -361,6 +362,7 @@ export const groupsRouter = createTRPCRouter({
         usedAt: true,
         expiresAt: true,
         groupId: true,
+        createdAt: true,
         createdById: true,
         placeholderUserId: true,
         group: { select: { name: true, _count: { select: { members: { where: { removedAt: null } } } } } },
@@ -397,6 +399,7 @@ export const groupsRouter = createTRPCRouter({
     if (!invite) {
       throw new AppError('NOT_FOUND', 'inviteInvalid');
     }
+    refundRateLimit(inviteLookupKey(ctx.user.id));
 
     const existing = await ctx.db.groupMember.findUnique({
       where: {
@@ -975,27 +978,30 @@ export const groupsRouter = createTRPCRouter({
     }),
 });
 
+const inviteLookupKey = (userId: string) => `invite-lookup:${userId}`;
+
 /** Counts one invite lookup against the account's limit, which getInvite and joinByInvite share. */
 function spendInviteLookup(userId: string) {
-  if (!checkRateLimit(`invite-lookup:${userId}`, INVITE_LOOKUP_LIMIT, INVITE_LOOKUP_WINDOW_MS).allowed) {
+  if (!checkRateLimit(inviteLookupKey(userId), INVITE_LOOKUP_LIMIT, INVITE_LOOKUP_WINDOW_MS).allowed) {
     throw new AppError('TOO_MANY_REQUESTS', 'inviteLookupRateLimited');
   }
 }
 
 /**
  * Whether whoever made the invite has left the group or been removed since: their links stop
- * working, so they can't come back with one made beforehand. False when nobody is recorded (an
- * invite from before that was kept); those last a week at most.
+ * working, so they can't come back with one made beforehand. For good, too: coming back through
+ * another link starts a new membership (joinedAt), which an older invite isn't part of. False when
+ * nobody is recorded (an invite from before that was kept); those last a week at most.
  */
 async function inviterLeft(
   db: Pick<Prisma.TransactionClient, 'groupMember'>,
-  invite: { groupId: string; createdById: string | null },
+  invite: { groupId: string; createdById: string | null; createdAt: Date },
 ) {
   if (!invite.createdById) return false;
   const member = await db.groupMember.findUnique({
     where: { userId_groupId: { userId: invite.createdById, groupId: invite.groupId } },
   });
-  return !member || member.removedAt !== null;
+  return !member || member.removedAt !== null || member.joinedAt > invite.createdAt;
 }
 
 /** Whether an invite can still be used to join: not used yet and not expired. */

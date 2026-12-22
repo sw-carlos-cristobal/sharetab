@@ -328,7 +328,7 @@ Each push to `main` also gets a GitHub release named `Build YYYY.MM.DD.N-<sha>` 
 
 ### Invite links
 
-- An invite link stops working once whoever made it leaves the group or is removed. Ask someone still in the group for a new one.
+- An invite link stops working once whoever made it leaves the group or is removed, and stays that way if they come back. Ask someone still in the group for a new one.
 
 ### Sign-in checks
 
@@ -676,7 +676,7 @@ The client IP comes from the `cf-connecting-ip`, `x-real-ip`, or `x-forwarded-fo
 
 A proxy that forwards no client address makes every user share the proxy's IP, so the per-IP limits apply to everyone combined: 30 failed sign-in attempts in 15 minutes block password login for everyone, and registrations, guest uploads, password reset requests (20 an hour) and reset link submissions (30 in 15 minutes) are capped the same way. The per-email, per-account and global limits apply either way.
 
-Guest receipts, claim sessions, and invite links also have fixed limits that no variable changes. Per share link, per minute: 200 joins (10 per person); 300 each of item-claim saves, item splits, name edits, and person removals (30 of each per person); 3000 reads; and 120 rejoin lookups. Per guest receipt, per hour: 3 AI scans and 10 item lookups; per client IP, 20 guest AI scans per hour. A split's creator can change its Venmo handle 10 times per minute. A signed-in user can look up or accept 30 invite links per minute. Counters are kept in memory and reset when ShareTab restarts.
+Guest receipts, claim sessions, and invite links also have fixed limits that no variable changes. Per share link, per minute: 200 joins (10 per person); 300 each of item-claim saves, item splits, name edits, and person removals (30 of each per person); 3000 reads; and 120 rejoin lookups. Per guest receipt, per hour: 3 AI scans and 10 item lookups; per client IP, 20 guest AI scans per hour. A split's creator can change its Venmo handle 10 times per minute. A signed-in user can look up 30 invite links per minute, and trying to accept one that doesn't exist counts too. Counters are kept in memory and reset when ShareTab restarts.
 
 <a id="reverse-proxy"></a>
 
