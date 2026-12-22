@@ -13,5 +13,12 @@
     "intro": "ShareTab 账户 {email} 的密码刚刚被更改，更改前已登录的所有设备均已退出登录。",
     "notYou": "如果这不是您本人的操作，请立即重置密码并告知您的 ShareTab 管理员。",
     "action": "重置密码"
+  },
+  "passwordRemoved": {
+    "subject": "您的 ShareTab 密码已移除",
+    "heading": "您的密码已移除",
+    "intro": "刚刚有人首次通过邮件链接登录了 ShareTab 账户 {email}。此前没有人确认过该地址，因此该账户的密码已被移除，其他所有设备均已退出登录。",
+    "next": "您可以继续使用邮件链接登录，也可以设置新密码。",
+    "action": "设置新密码"
   }
 }

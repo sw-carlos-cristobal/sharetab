@@ -11,6 +11,8 @@ export type SignInErrorKey =
   | 'adminEmailNotHosted'
   | 'registrationDisabled'
   | 'linkExpired'
+  | 'accountSuspended'
+  | 'tooManyLinks'
   | 'generic';
 
 const OIDC_ERROR_KEYS: Record<OidcSignInError, SignInErrorKey> = {
@@ -40,6 +42,9 @@ const ERROR_KEYS = new Map<string, SignInErrorKey>([
   // Auth.js' own client-safe error codes
   ['OAuthAccountNotLinked', 'accountNotLinked'],
   ['Verification', 'linkExpired'],
+  // Ours, for any provider (suspended-sign-in.ts) and for magic links (magic-link-sign-in.ts)
+  ['AccountSuspended', 'accountSuspended'],
+  ['MagicLinkRateLimited', 'tooManyLinks'],
 ]);
 
 /**

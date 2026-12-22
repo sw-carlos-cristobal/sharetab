@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { locales } from '@/i18n/routing';
-import { passwordChangedEmail, passwordResetEmail } from './password-reset-email';
+import { passwordChangedEmail, passwordRemovedEmail, passwordResetEmail } from './password-reset-email';
 
 const URL = 'https://sharetab.example.com/en/reset-password#token=abc';
 const RESET_URL = 'https://sharetab.example.com/en/forgot-password';
@@ -49,5 +49,17 @@ describe('passwordChangedEmail', () => {
       expect(part).not.toContain('passwordChanged.');
     }
     expect(mail.text).toContain('bob@example.com');
+  });
+});
+
+describe('passwordRemovedEmail', () => {
+  test.each(locales)('names the account and links to a reset in %s', (locale) => {
+    const mail = passwordRemovedEmail(locale, { email: 'bob@example.com', resetUrl: RESET_URL });
+    for (const part of [mail.subject, mail.text, mail.html]) {
+      expect(part).not.toContain('passwordRemoved.');
+    }
+    expect(mail.text).toContain('bob@example.com');
+    expect(mail.text).toContain(RESET_URL);
+    expect(mail.html).toContain(`href="${RESET_URL}"`);
   });
 });

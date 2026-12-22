@@ -13,5 +13,12 @@
     "intro": "Se acaba de cambiar la contraseña de la cuenta de ShareTab {email}, y se cerró la sesión en todos los dispositivos que la tenían abierta antes del cambio.",
     "notYou": "Si no fuiste tú, restablece tu contraseña ahora y avisa a tu administrador de ShareTab.",
     "action": "Restablecer la contraseña"
+  },
+  "passwordRemoved": {
+    "subject": "Se eliminó tu contraseña de ShareTab",
+    "heading": "Se eliminó tu contraseña",
+    "intro": "Se acaba de iniciar sesión por primera vez en la cuenta de ShareTab {email} con un enlace enviado por correo. Nadie había confirmado antes esta dirección, así que se eliminó la contraseña de la cuenta y se cerró la sesión en todos los demás dispositivos.",
+    "next": "Puedes seguir iniciando sesión con enlaces por correo o elegir una contraseña nueva.",
+    "action": "Elegir una contraseña nueva"
   }
 }
