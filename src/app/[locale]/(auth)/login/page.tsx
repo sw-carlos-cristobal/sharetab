@@ -15,6 +15,7 @@ import { Separator } from '@/components/ui/separator';
 import { KeyRound, Receipt, Mail } from 'lucide-react';
 import { trpc } from '@/lib/trpc';
 import { normalizeCallbackPath, stripLocalePrefix } from '@/lib/locale-paths';
+import { ACCOUNT_SUSPENDED_CODE } from '@/lib/account-suspended';
 import { getSignInErrorKey } from '@/lib/sign-in-errors';
 import { rateLimitedMinutes } from '@/lib/sign-in-rate-limit';
 import { SIGNED_OUT_PARAM } from '@/lib/session-ended';
@@ -129,7 +130,8 @@ function LoginForm() {
     if (result?.error) {
       // A sign-in refused by a login limit says how long to wait, not that the password is wrong (#401)
       const minutes = rateLimitedMinutes(result.code);
-      setError(minutes === null ? t('error') : t('rateLimited', { minutes }));
+      if (result.code === ACCOUNT_SUSPENDED_CODE) setError(t('errors.accountSuspended'));
+      else setError(minutes === null ? t('error') : t('rateLimited', { minutes }));
     } else {
       router.push(callbackHref);
       router.refresh();
@@ -151,7 +153,7 @@ function LoginForm() {
     setMagicLinkSending(false);
 
     if (result?.error) {
-      setError(t('magicLinkError'));
+      setError(getSignInErrorKey(result.error) === 'tooManyLinks' ? t('errors.tooManyLinks') : t('magicLinkError'));
     } else {
       router.push('/verify-request');
     }

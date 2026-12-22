@@ -79,3 +79,11 @@ export function passwordChangedEmail(locale: Locale, { email, resetUrl }: { emai
   const html = emailHtml(t('heading'), [t('intro'), t('notYou')], { label: t('action'), url: resetUrl }, []);
   return { subject: t('subject'), text, html };
 }
+
+/** Sent when an account's first magic link removes a password set before its address was confirmed */
+export function passwordRemovedEmail(locale: Locale, { email, resetUrl }: { email: string; resetUrl: string }) {
+  const t = emailText(locale, 'passwordRemoved', email);
+  const text = [t('intro'), '', t('next'), `${t('action')}: ${resetUrl}`].join('\n');
+  const html = emailHtml(t('heading'), [t('intro'), t('next')], { label: t('action'), url: resetUrl }, []);
+  return { subject: t('subject'), text, html };
+}
