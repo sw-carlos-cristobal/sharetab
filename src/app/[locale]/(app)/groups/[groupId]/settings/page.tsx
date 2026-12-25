@@ -226,8 +226,9 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
   }
 
   // The controls below depend on the caller's role, so wait for it rather than flash the wrong ones
-  // The details form starts from the group as it is now, not as an earlier page loaded it: a save
-  // made from older details is refused (#413)
+  // Also wait for a read that finishes after this page opened, so the details form doesn't start from
+  // the copy an earlier page loaded. If that read fails, the cached copy fills the form, and the
+  // server still refuses a save made from out-of-date details (#413)
   if (group.isLoading || !group.isFetchedAfterMount || profile.isLoading) return <LoadingSpinner />;
   if (!group.data) return <p className="text-destructive">{t('settings.notFound')}</p>;
 

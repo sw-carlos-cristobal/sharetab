@@ -50,6 +50,12 @@ async function groceriesGroup(name: string) {
 const expensePath = (groupId: string, expenseId: string) => `/en/groups/${groupId}/expenses/${expenseId}`;
 const amounts = (expense: { shares: { userId: string; amount: number }[] }) =>
   Object.fromEntries(expense.shares.map((s) => [s.userId, s.amount]));
+/** Come back to the tab, which reads the page's data again, and wait for that read */
+async function refocus(page: Page, query: string) {
+  const reread = page.waitForResponse((r) => r.url().includes(query));
+  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+  await reread;
+}
 const saveExpense = (page: Page) => page.getByRole('button', { name: 'Save changes' }).click();
 
 // #413: the edit form sends every field, so one opened before someone else's edit put the old
@@ -63,10 +69,8 @@ test.describe('Saving a form opened before someone else changed it', () => {
       await expect(page.locator('#amount')).toHaveValue('30.00');
 
       await g.bobEdits();
-      // Coming back to the tab reloads the expense behind the form, which still shows the old one
-      const reread = page.waitForResponse((r) => r.url().includes('expenses.get'));
-      await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-      await reread;
+      // The tab reads the expense again behind the form, which still shows the old one
+      await refocus(page, 'expenses.get');
       await page.locator('#title').fill('Groceries!');
       await saveExpense(page);
 
@@ -125,6 +129,7 @@ test.describe('Saving a form opened before someone else changed it', () => {
 
       const res = await trpcMutation(g.bob, 'groups.update', { groupId: g.groupId, name: 'Renamed by Bob' });
       expect(res.ok()).toBe(true);
+      await refocus(page, 'groups.get');
       await page.getByLabel('Description').fill('Weekly shop');
       await page.getByRole('button', { name: 'Save changes' }).click();
 
@@ -137,6 +142,30 @@ test.describe('Saving a form opened before someone else changed it', () => {
       await page.getByRole('button', { name: 'Save changes' }).click();
       await expect(page.getByText('Saved!')).toBeVisible();
       expect(await read()).toMatchObject({ name: 'Renamed by Bob', description: 'Weekly shop' });
+    } finally {
+      await g.dispose();
+    }
+  });
+
+  test('group details: a form opened after the change starts from it, whatever the page before showed', async ({
+    page,
+  }) => {
+    const g = await groceriesGroup('Fresh Group Details');
+    try {
+      await login(page, users.alice.email, users.alice.password);
+      await page.goto(`/en/groups/${g.groupId}`);
+      await expect(page.getByRole('heading', { name: 'Fresh Group Details' })).toBeVisible();
+
+      const res = await trpcMutation(g.bob, 'groups.update', { groupId: g.groupId, name: 'Renamed by Bob' });
+      expect(res.ok()).toBe(true);
+      await page.locator(`a[href$="/groups/${g.groupId}/settings"]`).first().click();
+      await expect(page.getByLabel('Name')).toHaveValue('Renamed by Bob');
+
+      await page.getByLabel('Description').fill('Weekly shop');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText('Saved!')).toBeVisible();
+      const stored = await trpcResult(await trpcQuery(g.owner, 'groups.get', { groupId: g.groupId }));
+      expect(stored).toMatchObject({ name: 'Renamed by Bob', description: 'Weekly shop' });
     } finally {
       await g.dispose();
     }
