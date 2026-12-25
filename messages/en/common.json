@@ -23,7 +23,10 @@
     "submit": "Submit",
     "openMenu": "Open menu",
     "toggleTheme": "Toggle theme",
-    "copyFailed": "Could not copy link to clipboard"
+    "copyFailed": "Could not copy link to clipboard",
+    "retry": "Retry",
+    "reload": "Reload",
+    "reloaded": "This is the latest version now. What someone else changed shows their values, and everything else you typed is still here."
   },
   "brand": {
     "name": "ShareTab",

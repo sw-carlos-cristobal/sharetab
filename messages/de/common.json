@@ -23,7 +23,10 @@
     "submit": "Absenden",
     "openMenu": "Menü öffnen",
     "toggleTheme": "Design wechseln",
-    "copyFailed": "Link konnte nicht in die Zwischenablage kopiert werden"
+    "copyFailed": "Link konnte nicht in die Zwischenablage kopiert werden",
+    "retry": "Erneut versuchen",
+    "reload": "Neu laden",
+    "reloaded": "Jetzt wird die neueste Version angezeigt. Was jemand anderes geändert hat, zeigt die neuen Werte. Ihre übrigen Eingaben sind noch da."
   },
   "brand": {
     "name": "ShareTab",

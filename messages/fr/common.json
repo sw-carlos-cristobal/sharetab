@@ -23,7 +23,10 @@
     "submit": "Envoyer",
     "openMenu": "Ouvrir le menu",
     "toggleTheme": "Changer de thème",
-    "copyFailed": "Impossible de copier le lien dans le presse-papiers"
+    "copyFailed": "Impossible de copier le lien dans le presse-papiers",
+    "retry": "Réessayer",
+    "reload": "Recharger",
+    "reloaded": "Voici maintenant la dernière version. Ce que quelqu’un d’autre a modifié affiche ses valeurs, et le reste de votre saisie est conservé."
   },
   "brand": {
     "name": "ShareTab",

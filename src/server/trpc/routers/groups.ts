@@ -202,10 +202,8 @@ export const groupsRouter = createTRPCRouter({
             select: { currency: true },
           });
           if (existing && data.currency.toUpperCase() !== existing.currency.toUpperCase()) {
-            const [expenseCount, settlementCount] = await Promise.all([
-              tx.expense.count({ where: { groupId }, take: 1 }),
-              tx.settlement.count({ where: { groupId }, take: 1 }),
-            ]);
+            const expenseCount = await tx.expense.count({ where: { groupId }, take: 1 });
+            const settlementCount = await tx.settlement.count({ where: { groupId }, take: 1 });
             if (expenseCount > 0 || settlementCount > 0) {
               throw new AppError('BAD_REQUEST', 'currencyLocked');
             }

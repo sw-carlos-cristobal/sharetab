@@ -23,7 +23,10 @@
     "submit": "提交",
     "openMenu": "打开菜单",
     "toggleTheme": "切换主题",
-    "copyFailed": "无法将链接复制到剪贴板"
+    "copyFailed": "无法将链接复制到剪贴板",
+    "retry": "重试",
+    "reload": "刷新",
+    "reloaded": "现在显示的是最新版本。他人更改过的内容已更新为新值，您输入的其他内容仍然保留。"
   },
   "brand": {
     "name": "ShareTab",

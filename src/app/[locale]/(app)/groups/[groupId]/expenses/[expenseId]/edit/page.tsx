@@ -19,6 +19,9 @@ import { ExactSplit } from '@/components/expenses/exact-split';
 import { PercentageSplit } from '@/components/expenses/percentage-split';
 import { SharesSplit } from '@/components/expenses/shares-split';
 import { ArchivedGroupNotice } from '@/components/groups/archived-group-notice';
+import { LoadError } from '@/components/load-error';
+import { ReloadLatest } from '@/components/reload-latest';
+import { changedParts, formReads } from '@/lib/fresh-form';
 import { splitEditorSeed, type EditableSplitMode as SplitMode } from '@/lib/split-editor-seed';
 
 type RouterOutputs = inferRouterOutputs<AppRouter>;
@@ -43,14 +46,22 @@ export default function EditExpensePage({ params }: { params: Promise<{ groupId:
   const group = trpc.groups.get.useQuery({ groupId });
   const expense = trpc.expenses.get.useQuery({ groupId, expenseId });
 
-  // Wait for a read that finishes after this page opened, so the form doesn't start from the copy an
-  // earlier page loaded. If that read fails, the cached copy fills the form, and the server still
-  // refuses a save made from an out-of-date one (#413)
-  if (expense.isLoading || !expense.isFetchedAfterMount || group.isLoading) {
+  // Both read since this page opened, so the form doesn't start from the copy an earlier page loaded
+  // (#413): with an old member list, the share of someone who joined since would look like a former
+  // member's and go to someone else (#576). Once the form is open it stays, with what's typed in it,
+  // whatever happens to later reads.
+  const reads = formReads([expense, group]);
+  const [opened, setOpened] = useState(false);
+  if (reads === 'ready' && !opened) setOpened(true);
+  if (!opened && reads === 'failed') {
+    const failed = [expense, group].filter((query) => query.isError);
+    return <LoadError error={failed[0]?.error} onRetry={() => failed.forEach((query) => void query.refetch())} />;
+  }
+  if (!opened && reads !== 'missing') {
     return <LoadingSpinner />;
   }
   // A deleted expense can't be edited until it's restored (#327)
-  if (!expense.data || !group.data || expense.data.deletedAt) {
+  if (!opened || !expense.data || !group.data || expense.data.deletedAt) {
     return (
       <div className="mx-auto max-w-md py-16 text-center">
         <ArrowLeft className="mx-auto mb-4 h-12 w-12 text-muted-foreground" />
@@ -64,25 +75,64 @@ export default function EditExpensePage({ params }: { params: Promise<{ groupId:
   }
   if (group.data.archivedAt) return <ArchivedGroupNotice groupId={groupId} />;
 
-  return <EditExpenseForm groupId={groupId} expenseId={expenseId} expense={expense.data} group={group.data} />;
+  const readLatest = async () => {
+    const [latestExpense, latestGroup] = await Promise.all([expense.refetch(), group.refetch()]);
+    if (!latestExpense.isSuccess || !latestGroup.isSuccess || !latestGroup.data) return null;
+    return { expense: latestExpense.data, group: latestGroup.data };
+  };
+
+  return (
+    <EditExpenseForm
+      groupId={groupId}
+      expenseId={expenseId}
+      openedWith={expense.data}
+      group={group.data}
+      readLatest={readLatest}
+    />
+  );
 }
+
+// Someone removed from the group keeps the part they had in this
+// expense, the payment or a share, so editing it doesn't move that part onto
+// someone else; the server refuses them anywhere else (#284, #323).
+const payersFor = (group: GroupData, expense: ExpenseData) => [
+  ...group.members,
+  ...group.removedMembers.filter((m) => m.user.id === expense.paidById),
+];
+
+// A saved payer who left or was deleted before #323 has no membership row, so isn't among
+// the choices (someone removed since keeps theirs). Server-side membership
+// validation would reject that id, so start empty and force the user to
+// pick a current member.
+const savedPayer = (group: GroupData, expense: ExpenseData) =>
+  payersFor(group, expense).some((m) => m.user.id === expense.paidById) ? expense.paidById : '';
+
+/** The rate a converted expense was saved with, as the manual rate field shows it */
+const savedRate = (group: GroupData, expense: ExpenseData) =>
+  expense.currency.toUpperCase() !== group.currency.toUpperCase() && expense.exchangeRate
+    ? String(expense.exchangeRate)
+    : '';
 
 // Rendered only once expense + group data is available, so all form state can
 // be initialized directly from the loaded data (no sync-from-query effects).
 function EditExpenseForm({
   groupId,
   expenseId,
-  expense,
+  openedWith,
   group,
+  readLatest,
 }: {
   groupId: string;
   expenseId: string;
-  expense: ExpenseData;
+  openedWith: ExpenseData;
   group: GroupData;
+  /** Reads the expense and group again; null when that fails */
+  readLatest: () => Promise<{ expense: ExpenseData; group: GroupData } | null>;
 }) {
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations('expenses');
+  const tCommon = useTranslations('common');
 
   const splitModes = useMemo(
     () => [
@@ -98,40 +148,25 @@ function EditExpenseForm({
     [t],
   );
 
+  // The expense this form was filled from. The page reads it again when the tab gets focus, which
+  // doesn't refill the fields already shown, so everything here goes by this one (#413, #576).
+  const [expense, setExpense] = useState(openedWith);
   const isItemSplit = expense.splitMode === 'ITEM';
-  const initiallyDifferentCurrency = expense.currency.toUpperCase() !== group.currency.toUpperCase();
 
   const [title, setTitle] = useState(expense.title);
   const [amountStr, setAmountStr] = useState(() => centsToDecimal(expense.amount, expense.currency));
   const [category, setCategory] = useState(expense.category ?? '');
-  // Someone removed from the group keeps the part they had in this
-  // expense, the payment or a share, so editing it doesn't move that part onto
-  // someone else; the server refuses them anywhere else (#284, #323).
-  const payerChoices = useMemo(
-    () => [...group.members, ...group.removedMembers.filter((m) => m.user.id === expense.paidById)],
-    [group, expense],
-  );
+  const payerChoices = useMemo(() => payersFor(group, expense), [group, expense]);
   const shareChoices = useMemo(
     () => [...group.members, ...group.removedMembers.filter((m) => expense.shares.some((s) => s.userId === m.user.id))],
     [group, expense],
   );
 
-  // A saved payer who left or was deleted before #323 has no membership row, so isn't among
-  // the choices (someone removed since keeps theirs). Server-side membership
-  // validation would reject that id, so start empty and force the user to
-  // pick a current member.
-  const [paidById, setPaidById] = useState(() =>
-    payerChoices.some((m) => m.user.id === expense.paidById) ? expense.paidById : '',
-  );
+  const [paidById, setPaidById] = useState(() => savedPayer(group, expense));
   const [shares, setShares] = useState<ShareEntry[]>([]);
   const [currency, setCurrency] = useState<string>(expense.currency);
-  const [manualRate, setManualRate] = useState<string>(
-    initiallyDifferentCurrency && expense.exchangeRate ? String(expense.exchangeRate) : '',
-  );
-  const [useManualRate, setUseManualRate] = useState(initiallyDifferentCurrency && !!expense.exchangeRate);
-  // The version this form was filled from. `expense` itself is read again when the tab gets focus,
-  // which doesn't refill the fields already shown (#413).
-  const [loadedUpdatedAt] = useState(expense.updatedAt);
+  const [manualRate, setManualRate] = useState<string>(() => savedRate(group, expense));
+  const [useManualRate, setUseManualRate] = useState(manualRate !== '');
 
   // Seed the split editors with the saved shares (splitEditorSeed) so editing
   // doesn't silently rewrite the split (see splitEditorSeed for when saving a
@@ -214,12 +249,39 @@ function EditExpenseForm({
     [expense.splitMode, savedShares, expense.currency],
   );
   const [splitMode, setSplitMode] = useState<SplitMode>(initialSplitMode);
+  // The split editors read their opening values once, so a reload that replaces the split
+  // mounts them again
+  const [splitEditorKey, setSplitEditorKey] = useState(0);
+  const [reloaded, setReloaded] = useState(false);
 
   const updateExpense = trpc.expenses.update.useMutation({
     onSuccess: () => {
       router.push(`/groups/${groupId}/expenses/${expenseId}`);
     },
   });
+
+  // After a refused save: what someone else changed shows their values, and the rest stays as typed
+  async function reload() {
+    const latest = await readLatest();
+    if (!latest) return false;
+    const changed = changedParts(expense, latest.expense);
+    if (changed.title) setTitle(latest.expense.title);
+    if (changed.category) setCategory(latest.expense.category ?? '');
+    if (changed.paidById) setPaidById(savedPayer(latest.group, latest.expense));
+    if (changed.split) {
+      const rate = savedRate(latest.group, latest.expense);
+      setAmountStr(centsToDecimal(latest.expense.amount, latest.expense.currency));
+      setCurrency(latest.expense.currency);
+      setManualRate(rate);
+      setUseManualRate(rate !== '');
+      setSplitMode(splitEditorSeed(latest.expense.splitMode, []).mode);
+      setSplitEditorKey((key) => key + 1);
+    }
+    setExpense(latest.expense);
+    updateExpense.reset();
+    setReloaded(true);
+    return true;
+  }
 
   const toMemberInfo = (m: GroupData['members'][number]): MemberInfo => ({
     id: m.user.id,
@@ -244,6 +306,7 @@ function EditExpenseForm({
     e.preventDefault();
     if (!paidById || amountCents <= 0 || shares.length === 0) return;
 
+    setReloaded(false);
     updateExpense.mutate({
       groupId,
       expenseId,
@@ -255,7 +318,7 @@ function EditExpenseForm({
       paidById,
       splitMode,
       shares,
-      expectedUpdatedAt: loadedUpdatedAt.toISOString(),
+      expectedUpdatedAt: expense.updatedAt.toISOString(),
     });
   }
 
@@ -441,7 +504,7 @@ function EditExpenseForm({
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div key={splitEditorKey} className="space-y-2">
               <Label>{t('new.splitBetween')}</Label>
               {splitMode === 'EQUAL' && (
                 <EqualSplit
@@ -488,7 +551,15 @@ function EditExpenseForm({
             {updateExpense.error && (
               <div className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
                 {updateExpense.error.message}
+                {updateExpense.error.data?.messageKey === 'expenseChangedElsewhere' && (
+                  <ReloadLatest onReload={reload} />
+                )}
               </div>
+            )}
+            {reloaded && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {tCommon('actions.reloaded')}
+              </p>
             )}
 
             <Button

@@ -23,7 +23,10 @@
     "submit": "제출",
     "openMenu": "메뉴 열기",
     "toggleTheme": "테마 전환",
-    "copyFailed": "링크를 클립보드에 복사할 수 없습니다"
+    "copyFailed": "링크를 클립보드에 복사할 수 없습니다",
+    "retry": "다시 시도",
+    "reload": "새로고침",
+    "reloaded": "이제 최신 버전이 표시됩니다. 다른 사람이 변경한 항목은 새 값으로 바뀌었고, 그 외에 입력한 내용은 그대로 남아 있습니다."
   },
   "brand": {
     "name": "ShareTab",
