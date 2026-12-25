@@ -39,7 +39,8 @@
     "itemSplitWarning": "This expense was created from a receipt scan (ITEM split). Editing will convert it to a standard split mode.",
     "submit": "Save Changes",
     "submitting": "Saving...",
-    "formerMemberSharesWarning": "This expense includes shares for former group members. Their portion has been reassigned to the payer — review the split before saving."
+    "formerMemberSharesWarning": "This expense includes shares for former group members. Their portion has been reassigned to the payer — review the split before saving.",
+    "latestSplitLoaded": "This is the latest version now. Someone else changed the amount, currency, exchange rate or split, so all of those show the latest version. What you typed in the other fields is still here, unless they changed it too."
   },
   "detail": {
     "paidBy": "Paid by",

@@ -656,7 +656,7 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
     lockedCurrency = 'EUR';
     await expectRefused([{ receiptItemId: 'i1', userIds: ['alice'] }], {
       code: 'CONFLICT',
-      message: expect.stringContaining("This group's details have changed"),
+      message: expect.stringContaining("This group's currency just changed"),
     });
   });
 

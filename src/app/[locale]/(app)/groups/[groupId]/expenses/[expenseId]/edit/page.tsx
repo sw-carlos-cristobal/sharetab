@@ -46,16 +46,24 @@ export default function EditExpensePage({ params }: { params: Promise<{ groupId:
   const group = trpc.groups.get.useQuery({ groupId });
   const expense = trpc.expenses.get.useQuery({ groupId, expenseId });
 
-  // Both read since this page opened, so the form doesn't start from the copy an earlier page loaded
-  // (#413): with an old member list, the share of someone who joined since would look like a former
-  // member's and go to someone else (#576). Once the form is open it stays, with what's typed in it,
-  // whatever happens to later reads.
+  // Both reads have to finish after this page opened, so the form doesn't start from the copy an
+  // earlier page loaded (#413): with an old member list, the share of someone who joined since would
+  // look like a former member's and go to someone else (#576). Once the form is open, a later read
+  // that fails leaves it, and what's typed in it, alone.
   const reads = formReads([expense, group]);
   const [opened, setOpened] = useState(false);
   if (reads === 'ready' && !opened) setOpened(true);
   if (!opened && reads === 'failed') {
-    const failed = [expense, group].filter((query) => query.isError);
-    return <LoadError error={failed[0]?.error} onRetry={() => failed.forEach((query) => void query.refetch())} />;
+    // Both again, whichever failed, so no answer that came before the Retry is kept
+    return (
+      <LoadError
+        error={expense.error ?? group.error}
+        onRetry={() => {
+          void expense.refetch();
+          void group.refetch();
+        }}
+      />
+    );
   }
   if (!opened && reads !== 'missing') {
     return <LoadingSpinner />;
@@ -86,7 +94,7 @@ export default function EditExpensePage({ params }: { params: Promise<{ groupId:
       groupId={groupId}
       expenseId={expenseId}
       openedWith={expense.data}
-      group={group.data}
+      latestGroup={group.data}
       readLatest={readLatest}
     />
   );
@@ -119,13 +127,13 @@ function EditExpenseForm({
   groupId,
   expenseId,
   openedWith,
-  group,
+  latestGroup,
   readLatest,
 }: {
   groupId: string;
   expenseId: string;
   openedWith: ExpenseData;
-  group: GroupData;
+  latestGroup: GroupData;
   /** Reads the expense and group again; null when that fails */
   readLatest: () => Promise<{ expense: ExpenseData; group: GroupData } | null>;
 }) {
@@ -151,6 +159,15 @@ function EditExpenseForm({
   // The expense this form was filled from. The page reads it again when the tab gets focus, which
   // doesn't refill the fields already shown, so everything here goes by this one (#413, #576).
   const [expense, setExpense] = useState(openedWith);
+  // The page's latest member list, in state so that loading the latest version (`reload`) can set it
+  // together with the expense: the page only hears about it a moment later, and the split editors
+  // would open with the new shares and the old members (#576).
+  const [group, setGroup] = useState(latestGroup);
+  const [groupFromPage, setGroupFromPage] = useState(latestGroup);
+  if (latestGroup !== groupFromPage) {
+    setGroupFromPage(latestGroup);
+    setGroup(latestGroup);
+  }
   const isItemSplit = expense.splitMode === 'ITEM';
 
   const [title, setTitle] = useState(expense.title);
@@ -252,7 +269,7 @@ function EditExpenseForm({
   // The split editors read their opening values once, so a reload that replaces the split
   // mounts them again
   const [splitEditorKey, setSplitEditorKey] = useState(0);
-  const [reloaded, setReloaded] = useState(false);
+  const [reloaded, setReloaded] = useState<'split' | 'other' | null>(null);
 
   const updateExpense = trpc.expenses.update.useMutation({
     onSuccess: () => {
@@ -260,7 +277,8 @@ function EditExpenseForm({
     },
   });
 
-  // After a refused save: what someone else changed shows their values, and the rest stays as typed
+  // After a refused save: the parts someone else changed show their version, the amount, currency,
+  // rate and split all together, and the others stay as typed
   async function reload() {
     const latest = await readLatest();
     if (!latest) return false;
@@ -278,8 +296,9 @@ function EditExpenseForm({
       setSplitEditorKey((key) => key + 1);
     }
     setExpense(latest.expense);
+    setGroup(latest.group);
     updateExpense.reset();
-    setReloaded(true);
+    setReloaded(changed.split ? 'split' : 'other');
     return true;
   }
 
@@ -306,7 +325,7 @@ function EditExpenseForm({
     e.preventDefault();
     if (!paidById || amountCents <= 0 || shares.length === 0) return;
 
-    setReloaded(false);
+    setReloaded(null);
     updateExpense.mutate({
       groupId,
       expenseId,
@@ -558,7 +577,7 @@ function EditExpenseForm({
             )}
             {reloaded && (
               <p role="status" className="text-sm text-muted-foreground">
-                {tCommon('actions.reloaded')}
+                {reloaded === 'split' ? t('edit.latestSplitLoaded') : tCommon('actions.latestLoaded')}
               </p>
             )}
 

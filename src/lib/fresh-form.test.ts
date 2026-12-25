@@ -5,6 +5,7 @@ const read = (over: Partial<Parameters<typeof formReads>[0][number]> = {}) => ({
   isSuccess: true,
   isError: false,
   isFetching: false,
+  isPaused: false,
   isFetchedAfterMount: true,
   error: null,
   ...over,
@@ -21,7 +22,12 @@ describe('formReads', () => {
 
   test.each([
     ['the first read', read({ isSuccess: false, isFetching: true, isFetchedAfterMount: false })],
+    ['a read since the page opened, whatever is cached', read({ isFetchedAfterMount: false })],
     ['a newer read than the cached copy', read({ isFetching: true, isFetchedAfterMount: false })],
+    // Retry reads everything again: one from before it mustn't be paired with one from after (#576)
+    ['one that is being read again', read({ isFetching: true })],
+    ['one whose retry waits for the tab or the connection', read({ isPaused: true })],
+    ['one that has nothing yet', read({ isSuccess: false })],
     ['a retry', { ...failed('INTERNAL_SERVER_ERROR'), isFetching: true }],
   ])('waits for %s', (_, waiting) => {
     expect(formReads([read(), waiting])).toBe('loading');

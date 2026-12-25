@@ -90,7 +90,8 @@ export async function requireSettledUp(
  * `currency` is the group currency the amounts were worked out in, which a write that
  * may be the group's first expense or payment passes: groups.update changes the currency
  * under lockGroupMembers while there are none, so one that got in since it was read is
- * refused (#576). Once there is one, the currency can't change.
+ * refused (#576). Once there is an expense the currency
+ * can't change; a payment holds it too, until a placeholder merge deletes it.
  */
 export async function lockActiveGroup(
   tx: Prisma.TransactionClient,
@@ -108,7 +109,7 @@ export async function lockActiveGroup(
     throw new AppError('BAD_REQUEST', message);
   }
   if (currency !== undefined && group.currency !== currency) {
-    throw new AppError('CONFLICT', 'groupChangedElsewhere');
+    throw new AppError('CONFLICT', 'groupCurrencyChanged');
   }
 }
 

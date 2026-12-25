@@ -3,18 +3,22 @@ type Read = {
   isSuccess: boolean;
   isError: boolean;
   isFetching: boolean;
+  isPaused: boolean;
   isFetchedAfterMount: boolean;
   error: { data?: { code?: string } | null | undefined } | null;
 };
 
 /**
- * Whether a page can open its form from what it reads (#413, #576): `ready` once every read made
- * after the page opened succeeded. Until then the cache may hold what an earlier page loaded, and a
- * form filled from an old expense or an old member list would write it back. `isFetchedAfterMount`
- * alone doesn't tell, since a failed read sets it too; a query whose last read failed isn't
- * `isSuccess`, even with an older copy cached. `failed` calls for an error with Retry, `missing` for
- * the page's "not found". A read that fails later, behind the open form, is `failed` too: the page
- * keeps a form it has opened.
+ * Whether a page can open its form from what it reads (#413, #576): `ready` once each query's last
+ * read finished after the page opened and succeeded, and none is being read again or waiting to be
+ * (a retry waits while the tab is hidden or offline). Until then the cache may hold what an earlier
+ * page loaded, and a form filled from an old expense or an old member list would write it back. So
+ * a Retry that reads all of them doesn't open the form on an answer from before it, though the
+ * answers can still be seconds apart: React Query's own retries read only the query that failed.
+ * `isFetchedAfterMount` alone doesn't tell, since a failed read sets it too; a query whose last read
+ * failed isn't `isSuccess`, even with an older copy cached. `failed` calls for an error with Retry,
+ * `missing` for the page's "not found". A read that fails later, behind the open form, is `failed`
+ * too: the page keeps a form it has opened.
  */
 export function formReads(reads: Read[]): 'loading' | 'failed' | 'missing' | 'ready' {
   const failed = reads.filter((r) => r.isError && !r.isFetching);
@@ -22,7 +26,7 @@ export function formReads(reads: Read[]): 'loading' | 'failed' | 'missing' | 're
     return 'missing';
   }
   if (failed.length > 0) return 'failed';
-  return reads.every((r) => r.isSuccess && r.isFetchedAfterMount) ? 'ready' : 'loading';
+  return reads.every((r) => r.isSuccess && r.isFetchedAfterMount && !r.isFetching && !r.isPaused) ? 'ready' : 'loading';
 }
 
 type ExpenseParts = {

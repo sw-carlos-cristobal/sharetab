@@ -44,7 +44,31 @@ async function groceriesGroup(name: string) {
     });
     expect(res.ok()).toBe(true);
   };
-  return { ...group, aliceId, bobId, bob, expenseId, read, bobEdits };
+  /** Charlie joins, and Bob gives him $20 of the expense, leaving Alice $10 */
+  const charlieTakesPart = async () => {
+    const invite = await trpcMutation(group.owner, 'groups.createInvite', { groupId: group.groupId });
+    const { token } = (await invite.json()).result.data.json;
+    const charlie = await authedContext(users.charlie.email, users.charlie.password);
+    expect((await trpcMutation(charlie, 'groups.joinByInvite', { token })).ok()).toBe(true);
+    await charlie.dispose();
+    const { members } = await trpcResult(await trpcQuery(group.owner, 'groups.get', { groupId: group.groupId }));
+    const charlieId: string = members.find(
+      (m: { user: { id: string; email: string } }) => m.user.email === users.charlie.email,
+    ).user.id;
+    const res = await trpcMutation(bob, 'expenses.update', {
+      groupId: group.groupId,
+      expenseId,
+      amount: 3000,
+      splitMode: 'EXACT',
+      shares: [
+        { userId: aliceId, amount: 1000 },
+        { userId: charlieId, amount: 2000 },
+      ],
+    });
+    expect(res.ok()).toBe(true);
+    return charlieId;
+  };
+  return { ...group, aliceId, bobId, bob, expenseId, read, bobEdits, charlieTakesPart };
 }
 
 const expensePath = (groupId: string, expenseId: string) => `/en/groups/${groupId}/expenses/${expenseId}`;
@@ -58,6 +82,7 @@ async function refocus(page: Page, query: string) {
 }
 const saveExpense = (page: Page) => page.getByRole('button', { name: 'Save changes' }).click();
 const staleExpense = (page: Page) => page.getByText('This expense has changed since you opened it');
+const loadLatest = (page: Page) => page.getByRole('button', { name: 'Load latest version' }).click();
 /** What the exact split editor holds for each person */
 const exactAmounts = (page: Page) =>
   page
@@ -306,7 +331,8 @@ test.describe('Saving a form after the expense was restored or merged', () => {
   });
 
   // A merge that only moved a share left the expense's version alone, so the form, which had read
-  // the new member list on focus, saved the placeholder's part onto the people it still knew
+  // the new member list on focus, saved the placeholder's part onto the people it still knew. By
+  // shares, since that editor works the split out again for the current members.
   test('a placeholder merged meanwhile who only had a share: the save is refused', async ({ page }) => {
     const g = await groceriesGroup('Stale After Merge');
     try {
@@ -316,10 +342,10 @@ test.describe('Saving a form after the expense was restored or merged', () => {
         groupId: g.groupId,
         expenseId: g.expenseId,
         amount: 3000,
-        splitMode: 'EQUAL',
+        splitMode: 'SHARES',
         shares: [
-          { userId: g.aliceId, amount: 1500 },
-          { userId: daveId, amount: 1500 },
+          { userId: g.aliceId, amount: 1500, shares: 1 },
+          { userId: daveId, amount: 1500, shares: 1 },
         ],
       });
       expect(edited.ok()).toBe(true);
@@ -334,13 +360,16 @@ test.describe('Saving a form after the expense was restored or merged', () => {
       });
       expect(merged.ok()).toBe(true);
       await refocus(page, 'expenses.get');
+      await expect(page.getByText('Dave')).toHaveCount(0);
       await page.locator('#amount').fill('40');
+      const saved = page.waitForResponse((r) => r.url().includes('expenses.update'));
       await saveExpense(page);
+      await saved;
 
-      await expect(staleExpense(page)).toBeVisible();
       const stored = await g.read();
       expect(stored.amount).toBe(3000);
       expect(amounts(stored)).toEqual({ [g.aliceId]: 1500, [g.bobId]: 1500 });
+      await expect(staleExpense(page)).toBeVisible();
     } finally {
       await g.dispose();
     }
@@ -352,7 +381,6 @@ test.describe('A form whose read failed when the page opened (#576)', () => {
   // like a former member and his share went to the payer
   test('an expense: says so instead of using the old member list, and Retry opens the form', async ({ page }) => {
     const g = await groceriesGroup('Old Member List');
-    const charlie = await authedContext(users.charlie.email, users.charlie.password);
     try {
       await login(page, users.alice.email, users.alice.password);
       await page.goto(`/en/groups/${g.groupId}`);
@@ -360,25 +388,7 @@ test.describe('A form whose read failed when the page opened (#576)', () => {
       const edit = page.locator(`a[href$="/expenses/${g.expenseId}/edit"]`);
       await expect(edit).toBeVisible();
 
-      const invite = await trpcMutation(g.owner, 'groups.createInvite', { groupId: g.groupId });
-      const { token } = (await invite.json()).result.data.json;
-      expect((await trpcMutation(charlie, 'groups.joinByInvite', { token })).ok()).toBe(true);
-      const { members } = await trpcResult(await trpcQuery(g.owner, 'groups.get', { groupId: g.groupId }));
-      const charlieId = members.find(
-        (m: { user: { id: string; email: string } }) => m.user.email === users.charlie.email,
-      ).user.id;
-      const edited = await trpcMutation(g.bob, 'expenses.update', {
-        groupId: g.groupId,
-        expenseId: g.expenseId,
-        amount: 3000,
-        splitMode: 'EXACT',
-        shares: [
-          { userId: g.aliceId, amount: 1000 },
-          { userId: charlieId, amount: 2000 },
-        ],
-      });
-      expect(edited.ok()).toBe(true);
-
+      const charlieId = await g.charlieTakesPart();
       const { recover } = await failQuery(page, 'groups.get');
       await edit.click();
       await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 30000 });
@@ -404,7 +414,25 @@ test.describe('A form whose read failed when the page opened (#576)', () => {
       expect(stored.title).toBe('Groceries!');
       expect(amounts(stored)).toEqual({ [g.aliceId]: 1000, [charlieId]: 2000 });
     } finally {
-      await charlie.dispose();
+      await g.dispose();
+    }
+  });
+
+  // Reading only the expense again would pair it with a member list from before Charlie joined
+  test('an expense: Retry reads the member list again too', async ({ page }) => {
+    const g = await groceriesGroup('Retry Reads Both');
+    try {
+      await login(page, users.alice.email, users.alice.password);
+      const { recover } = await failQuery(page, 'expenses.get');
+      await page.goto(`${expensePath(g.groupId, g.expenseId)}/edit`);
+      await expect(page.getByRole('button', { name: 'Retry' })).toBeVisible({ timeout: 30000 });
+
+      await g.charlieTakesPart();
+      recover();
+      await page.getByRole('button', { name: 'Retry' }).click();
+      await expect(page.locator('#amount')).toHaveValue('30.00');
+      expect(await exactAmounts(page)).toEqual({ 'Alice Johnson': '10.00', 'Bob Smith': '', 'Charlie Brown': '20.00' });
+    } finally {
       await g.dispose();
     }
   });
@@ -441,19 +469,22 @@ test.describe('Reload on a refused save (#576)', () => {
       await expect(page.locator('#amount')).toHaveValue('30.00');
 
       await g.bobEdits();
+      // The page has Bob's version behind the form, which still goes by the one it was filled from
+      await refocus(page, 'expenses.get');
       await page.locator('#title').fill('Groceries!');
       await page.locator('#category').fill('Food');
       await page.locator('#amount').fill('31');
       await saveExpense(page);
       await expect(staleExpense(page)).toBeVisible();
 
-      await page.getByRole('button', { name: 'Reload' }).click();
+      await loadLatest(page);
       await expect(page.locator('#amount')).toHaveValue('45.00');
       expect(await exactAmounts(page)).toEqual({ 'Alice Johnson': '5.00', 'Bob Smith': '40.00' });
       await expect(page.locator('#title')).toHaveValue('Groceries!');
       await expect(page.locator('#category')).toHaveValue('Food');
       await expect(staleExpense(page)).toHaveCount(0);
-      await expect(page.getByText('This is the latest version now')).toBeVisible();
+      // The typed 31 is gone, so the notice says so
+      await expect(page.getByText('Someone else changed the amount, currency, exchange rate or split')).toBeVisible();
 
       await saveExpense(page);
       await page.waitForURL((url) => url.pathname === expensePath(g.groupId, g.expenseId));
@@ -489,17 +520,66 @@ test.describe('Reload on a refused save (#576)', () => {
 
       // One that fails says so and can be tried again
       const { recover } = await failQuery(page, 'expenses.get');
-      await page.getByRole('button', { name: 'Reload' }).click();
+      await loadLatest(page);
       await expect(page.getByText('Something went wrong. Please try again.')).toBeVisible({ timeout: 30000 });
       recover();
-      await page.getByRole('button', { name: 'Reload' }).click();
+      await loadLatest(page);
 
       await expect(page.locator('#title')).toHaveValue('Weekly shop');
       await expect(page.locator('#amount')).toHaveValue('50');
+      await expect(page.getByText('everything else you typed is still here')).toBeVisible();
       expect(await exactAmounts(page)).toEqual(typed);
       await saveExpense(page);
       await page.waitForURL((url) => url.pathname === expensePath(g.groupId, g.expenseId));
-      expect(await g.read()).toMatchObject({ title: 'Weekly shop', amount: 5000, splitMode: 'EXACT' });
+      const stored = await g.read();
+      expect(stored).toMatchObject({ title: 'Weekly shop', amount: 5000, splitMode: 'EXACT' });
+      expect(Object.values(amounts(stored)).sort()).toEqual([2000, 3000]);
+    } finally {
+      await g.dispose();
+    }
+  });
+
+  // The page hears about the new member list from React Query a 0 ms timer after the reads finish.
+  // When the form rendered before that, Charlie looked like a former member and his share went to
+  // the payer. The longer timer makes sure the form renders first. The split is an exact one before
+  // and after, so the same editor has to take the new amounts.
+  test('an expense: someone who joined meanwhile keeps their share', async ({ page }) => {
+    const g = await groceriesGroup('Reload New Member');
+    try {
+      const exact = await trpcMutation(g.owner, 'expenses.update', {
+        groupId: g.groupId,
+        expenseId: g.expenseId,
+        amount: 3000,
+        splitMode: 'EXACT',
+        shares: [
+          { userId: g.aliceId, amount: 1500 },
+          { userId: g.bobId, amount: 1500 },
+        ],
+      });
+      expect(exact.ok()).toBe(true);
+      await login(page, users.alice.email, users.alice.password);
+      await page.addInitScript(() => {
+        const setTimeoutNow = window.setTimeout.bind(window);
+        window.setTimeout = ((run: TimerHandler, ms?: number, ...args: unknown[]) =>
+          setTimeoutNow(run, ms || 20, ...args)) as typeof window.setTimeout;
+      });
+      await page.goto(`${expensePath(g.groupId, g.expenseId)}/edit`);
+      await expect(page.locator('#amount')).toHaveValue('30.00');
+
+      const charlieId = await g.charlieTakesPart();
+      await page.locator('#title').fill('Groceries!');
+      await saveExpense(page);
+      await expect(staleExpense(page)).toBeVisible();
+      await loadLatest(page);
+      await expect(page.getByText('This is the latest version now')).toBeVisible();
+      await expect(page.getByText('Charlie Brown').last()).toBeVisible();
+      expect(await exactAmounts(page)).toEqual({ 'Alice Johnson': '10.00', 'Bob Smith': '', 'Charlie Brown': '20.00' });
+
+      await saveExpense(page);
+      await page.waitForURL((url) => url.pathname === expensePath(g.groupId, g.expenseId));
+      const stored = await g.read();
+      expect(stored.title).toBe('Groceries!');
+      expect(amounts(stored)).toEqual({ [g.aliceId]: 1000, [charlieId]: 2000 });
     } finally {
       await g.dispose();
     }
@@ -518,7 +598,7 @@ test.describe('Reload on a refused save (#576)', () => {
       await page.getByRole('button', { name: 'Save changes' }).click();
       await expect(page.getByText("This group's details have changed since you opened this page")).toBeVisible();
 
-      await page.getByRole('button', { name: 'Reload' }).click();
+      await loadLatest(page);
       await expect(page.getByLabel('Name')).toHaveValue('Renamed by Bob');
       await expect(page.getByLabel('Description')).toHaveValue('Weekly shop');
       await expect(page.getByText("This group's details have changed since you opened this page")).toHaveCount(0);

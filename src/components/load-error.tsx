@@ -6,7 +6,10 @@ export function LoadError({
   error,
   onRetry,
 }: {
-  /** A tRPC error; one with no `data` never reached the server, and its message isn't translated */
+  /**
+   * A tRPC error; one with no `data` isn't an answer from the API (no connection, or a proxy's error
+   * page), and its message isn't translated
+   */
   error: { message: string; data?: unknown } | null | undefined;
   onRetry: () => void;
 }) {

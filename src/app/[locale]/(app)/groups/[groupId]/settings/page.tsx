@@ -147,7 +147,7 @@ function GroupDetailsForm({
             {updateGroup.error?.data?.messageKey === 'groupChangedElsewhere' && <ReloadLatest onReload={reload} />}
             {reloaded && (
               <p role="status" className="text-sm text-muted-foreground">
-                {tCommon('actions.reloaded')}
+                {tCommon('actions.latestLoaded')}
               </p>
             )}
           </div>
@@ -256,9 +256,9 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
     addPlaceholder.mutate({ groupId, name: placeholderName.trim() });
   }
 
-  // Read since this page opened, so the details form doesn't start from the copy an earlier page
-  // loaded (#413). Once the page is open it stays, with what's typed in it, whatever happens to
-  // later reads.
+  // The read has to finish after this page opened, so the details form doesn't start from the copy an
+  // earlier page loaded (#413). Once the page is open, a later read that fails leaves it, and what's
+  // typed in it, alone.
   const reads = formReads([group]);
   const [opened, setOpened] = useState(false);
   if (reads === 'ready' && !opened) setOpened(true);

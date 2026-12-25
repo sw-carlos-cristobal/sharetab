@@ -25,8 +25,8 @@
     "toggleTheme": "Cambiar tema",
     "copyFailed": "No se pudo copiar el enlace al portapapeles",
     "retry": "Reintentar",
-    "reload": "Recargar",
-    "reloaded": "Esta es ahora la versión más reciente. Lo que otra persona cambió muestra sus valores, y todo lo demás que escribiste sigue aquí."
+    "loadLatest": "Cargar la versión más reciente",
+    "latestLoaded": "Esta es ahora la versión más reciente. Lo que otra persona cambió muestra sus valores, y todo lo demás que escribiste sigue aquí."
   },
   "brand": {
     "name": "ShareTab",

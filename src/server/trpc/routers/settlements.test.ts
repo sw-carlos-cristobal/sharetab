@@ -205,7 +205,7 @@ describe('a group archived while a payment was on its way (#289)', () => {
     const api = await caller('bob');
     await expect(api.create({ groupId: 'g1', toId: 'alice', amount: 500 })).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: expect.stringContaining("This group's details have changed"),
+      message: expect.stringContaining("This group's currency just changed"),
     });
     expect(mockDb.settlement.create).not.toHaveBeenCalled();
     expect(mockDb.activityLog.create).not.toHaveBeenCalled();

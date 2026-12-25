@@ -25,8 +25,8 @@
     "toggleTheme": "Växla tema",
     "copyFailed": "Det gick inte att kopiera länken till urklipp",
     "retry": "Försök igen",
-    "reload": "Ladda om",
-    "reloaded": "Nu visas den senaste versionen. Det som någon annan har ändrat visar deras värden, och allt annat du skrev finns kvar."
+    "loadLatest": "Hämta senaste versionen",
+    "latestLoaded": "Nu visas den senaste versionen. Det som någon annan har ändrat visar deras värden, och allt annat du skrev finns kvar."
   },
   "brand": {
     "name": "ShareTab",

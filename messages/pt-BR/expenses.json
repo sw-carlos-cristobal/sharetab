@@ -39,7 +39,8 @@
     "submitting": "Salvando...",
     "backToExpense": "Voltar à despesa",
     "itemSplitWarning": "Esta despesa foi criada a partir de um escaneamento de recibo (divisão por ITEM). Ao editar, será convertida para um modo de divisão padrão.",
-    "formerMemberSharesWarning": "Esta despesa inclui partes de ex-membros do grupo. A parte deles foi reatribuída a quem pagou — revise a divisão antes de salvar."
+    "formerMemberSharesWarning": "Esta despesa inclui partes de ex-membros do grupo. A parte deles foi reatribuída a quem pagou — revise a divisão antes de salvar.",
+    "latestSplitLoaded": "Esta é agora a versão mais recente. Outra pessoa alterou o valor, a moeda, a taxa de câmbio ou a divisão, então todos eles mostram a versão mais recente. O que você digitou nos outros campos continua aqui, a menos que também tenham sido alterados."
   },
   "detail": {
     "paidBy": "Pago por",

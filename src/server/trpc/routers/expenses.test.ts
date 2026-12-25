@@ -305,7 +305,7 @@ describe('a group archived while a change was on its way (#289)', () => {
     const api = await caller();
     await expect(api.create(newExpense)).rejects.toMatchObject({
       code: 'CONFLICT',
-      message: expect.stringContaining("This group's details have changed"),
+      message: expect.stringContaining("This group's currency just changed"),
     });
     expect(mockDb.expense.create).not.toHaveBeenCalled();
     expect(mockDb.activityLog.create).not.toHaveBeenCalled();
@@ -1023,8 +1023,7 @@ describe('saving an edit form opened before the expense changed (#413)', () => {
   };
   const refusal = {
     code: 'CONFLICT',
-    message:
-      'This expense has changed since you opened it. Reload the page to see the changes, then make your edit again.',
+    message: 'This expense has changed since you opened it. Load the latest version, then check it and save again.',
   };
   // What the row read under its lock says
   let lockedRow: { paidById: string; deletedAt: Date | null; updatedAt: Date };
