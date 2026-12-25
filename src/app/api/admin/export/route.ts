@@ -12,7 +12,8 @@ export async function GET() {
   }
 
   try {
-    // Fetch all data in parallel (exclude password hashes)
+    // Fetch all data in parallel. route.test.ts lists what's left out on purpose, and fails on a
+    // model or field that is neither exported nor listed there
     const [
       users,
       groups,
@@ -23,6 +24,7 @@ export async function GET() {
       settlements,
       receipts,
       receiptItems,
+      receiptItemAssignments,
       activityLogs,
       guestSplits,
       systemSettings,
@@ -37,13 +39,15 @@ export async function GET() {
           emailVerified: true,
           image: true,
           defaultCurrency: true,
+          locale: true,
+          venmoUsername: true,
           isPlaceholder: true,
           placeholderName: true,
           createdByUserId: true,
           suspendedAt: true,
           createdAt: true,
           updatedAt: true,
-          // Explicitly exclude passwordHash
+          // Explicitly exclude passwordHash, and passwordChangedAt with it
         },
       }),
       db.group.findMany(),
@@ -64,12 +68,18 @@ export async function GET() {
           extractedData: true,
           groupId: true,
           savedById: true,
+          paidById: true,
+          title: true,
+          tipOverride: true,
+          uploadedById: true,
+          isGuest: true,
           createdAt: true,
           updatedAt: true,
           // Exclude rawResponse (can be very large)
         },
       }),
       db.receiptItem.findMany(),
+      db.receiptItemAssignment.findMany(),
       db.activityLog.findMany(),
       db.guestSplit.findMany(),
       db.systemSetting.findMany(),
@@ -91,6 +101,7 @@ export async function GET() {
         settlements,
         receipts,
         receiptItems,
+        receiptItemAssignments,
         activityLogs,
         guestSplits,
         systemSettings,
