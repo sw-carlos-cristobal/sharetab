@@ -43,7 +43,9 @@ export default function EditExpensePage({ params }: { params: Promise<{ groupId:
   const group = trpc.groups.get.useQuery({ groupId });
   const expense = trpc.expenses.get.useQuery({ groupId, expenseId });
 
-  if (expense.isLoading || group.isLoading) {
+  // The form starts from the expense as it is now, not as an earlier page loaded it: a save made
+  // from an older one is refused (#413)
+  if (expense.isLoading || !expense.isFetchedAfterMount || group.isLoading) {
     return <LoadingSpinner />;
   }
   // A deleted expense can't be edited until it's restored (#327)
@@ -126,6 +128,9 @@ function EditExpenseForm({
     initiallyDifferentCurrency && expense.exchangeRate ? String(expense.exchangeRate) : '',
   );
   const [useManualRate, setUseManualRate] = useState(initiallyDifferentCurrency && !!expense.exchangeRate);
+  // The expense this form was filled from. `expense` itself is read again when the tab gets focus,
+  // which doesn't refill the form (#413).
+  const [loadedUpdatedAt] = useState(expense.updatedAt);
 
   // Seed the split editors with the saved shares (splitEditorSeed) so editing
   // doesn't silently rewrite the split (see splitEditorSeed for when saving a
@@ -249,6 +254,7 @@ function EditExpenseForm({
       paidById,
       splitMode,
       shares,
+      expectedUpdatedAt: loadedUpdatedAt.toISOString(),
     });
   }
 

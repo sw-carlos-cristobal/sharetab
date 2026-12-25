@@ -177,15 +177,22 @@ export const groupsRouter = createTRPCRouter({
           .optional(),
         emoji: z.string().max(4).optional(),
         simplifyDebts: z.boolean().optional(),
+        // The details the change was made from (#413). The settings page sends all three together,
+        // so a save made from older ones would undo the changes since; it's refused instead. The
+        // values rather than updatedAt, which archiving and unarchiving move too. Not checked when
+        // left out.
+        expected: z.object({ name: z.string(), description: z.string().nullable(), currency: z.string() }).optional(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
       if (ctx.membership.role === 'MEMBER') {
         throw new AppError('FORBIDDEN', 'onlyAdminsUpdateGroup');
       }
-      const { groupId, ...data } = input;
+      const { groupId, expected, ...data } = input;
 
-      if (data.currency) {
+      // The currency the page loaded isn't a change to it: if it's no longer the group's, the
+      // update below matches nothing
+      if (data.currency && data.currency !== expected?.currency) {
         const existing = await ctx.db.group.findUnique({
           where: { id: groupId },
           select: { currency: true },
@@ -201,10 +208,14 @@ export const groupsRouter = createTRPCRouter({
         }
       }
 
-      const group = await ctx.db.group.update({
-        where: { id: groupId },
+      // One statement, so a change that lands first is seen
+      const [group] = await ctx.db.group.updateManyAndReturn({
+        where: { id: groupId, ...expected },
         data: stripUndefined(data),
       });
+      if (!group) {
+        throw new AppError('CONFLICT', 'groupChangedElsewhere');
+      }
       return group;
     }),
 
