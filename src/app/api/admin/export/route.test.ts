@@ -85,8 +85,7 @@ const LEFT_OUT: Record<string, string> = {
   PasswordResetToken: 'password reset links',
   Session: 'session tokens',
   VerificationToken: 'magic link tokens',
-  'Receipt.rawResponse': "the AI provider's answer or error, which can be very large",
-  'User.passwordChangedAt': 'only says when the password hash changed',
+  'Receipt.rawResponse': "the scan's parsed result, or its error, which can hold a provider's whole error response",
   'User.passwordHash': 'a password hash',
 };
 
@@ -98,12 +97,14 @@ describe('GET /api/admin/export: what it holds (#573)', () => {
       delegate: model.charAt(0).toLowerCase() + model.slice(1),
     }));
     // Each table holds one row, whose values name their own column. Like Prisma, a query with a
-    // select gets only the fields it names.
+    // select gets only the fields it names, and one with an omit gets all but those.
     for (const { model, fields, delegate } of models) {
-      (mockDb[delegate] as Mocked).findMany.mockImplementation(async (args?: { select?: Record<string, boolean> }) => {
-        const selected = args?.select ? fields.filter((field) => args.select?.[field]) : fields;
-        return [Object.fromEntries(selected.map((field) => [field, `${model}.${field}`]))];
-      });
+      (mockDb[delegate] as Mocked).findMany.mockImplementation(
+        async (args?: { select?: Record<string, boolean>; omit?: Record<string, boolean> }) => {
+          const selected = fields.filter((field) => (args?.select ? args.select[field] : !args?.omit?.[field]));
+          return [Object.fromEntries(selected.map((field) => [field, `${model}.${field}`]))];
+        },
+      );
     }
     auth.mockResolvedValue({ user: { id: 'admin-1', email: 'admin@example.com' } });
 

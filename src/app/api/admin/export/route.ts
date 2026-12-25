@@ -37,6 +37,7 @@ export async function GET() {
           name: true,
           email: true,
           emailVerified: true,
+          passwordChangedAt: true,
           image: true,
           defaultCurrency: true,
           locale: true,
@@ -47,7 +48,7 @@ export async function GET() {
           suspendedAt: true,
           createdAt: true,
           updatedAt: true,
-          // Explicitly exclude passwordHash, and passwordChangedAt with it
+          // Explicitly exclude passwordHash
         },
       }),
       db.group.findMany(),
