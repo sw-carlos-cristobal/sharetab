@@ -9,7 +9,7 @@ const mockDb = {
   user: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
   group: {
     create: vi.fn(),
-    update: vi.fn(),
+    updateManyAndReturn: vi.fn(),
     updateMany: vi.fn(),
     findUnique: vi.fn(),
     findMany: vi.fn(),
@@ -141,7 +141,7 @@ test.each(['list', 'listArchived'] as const)("%s's expense count leaves out dele
 describe('changing the group currency', () => {
   beforeEach(() => {
     mockDb.group.findUnique.mockResolvedValue({ currency: 'USD' });
-    mockDb.group.update.mockResolvedValue({ id: 'g1', currency: 'EUR' });
+    mockDb.group.updateManyAndReturn.mockResolvedValue([{ id: 'g1', currency: 'EUR' }]);
   });
 
   test.each([
@@ -158,7 +158,7 @@ describe('changing the group currency', () => {
     });
     expect(mockDb.expense.count).toHaveBeenCalledWith({ where: { groupId: 'g1' }, take: 1 });
     expect(mockDb.settlement.count).toHaveBeenCalledWith({ where: { groupId: 'g1' }, take: 1 });
-    expect(mockDb.group.update).not.toHaveBeenCalled();
+    expect(mockDb.group.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
   test('goes ahead in a group with no expenses or payments', async () => {
@@ -166,7 +166,54 @@ describe('changing the group currency', () => {
     mockDb.settlement.count.mockResolvedValue(0);
     const api = await caller();
     await api.update({ groupId: 'g1', currency: 'EUR' });
-    expect(mockDb.group.update).toHaveBeenCalled();
+    expect(mockDb.group.updateManyAndReturn).toHaveBeenCalled();
+  });
+});
+
+// #413: the settings form sends the name, description and currency together, so one opened
+// before someone else's change put the old values back
+describe('saving group details loaded before they changed (#413)', () => {
+  const loaded = { name: 'Trip', description: null, currency: 'USD' };
+  const save = { groupId: 'g1', name: 'Trip to Rome', currency: 'USD', expected: loaded };
+
+  test("writes only over the details the page loaded, and answers with what's stored", async () => {
+    const stored = { id: 'g1', name: 'Trip to Rome', description: null, currency: 'USD' };
+    mockDb.group.updateManyAndReturn.mockResolvedValue([stored]);
+    const api = await caller();
+    await expect(api.update(save)).resolves.toEqual(stored);
+    expect(mockDb.group.updateManyAndReturn).toHaveBeenCalledWith({
+      where: { id: 'g1', name: 'Trip', description: null, currency: 'USD' },
+      data: { name: 'Trip to Rome', currency: 'USD' },
+    });
+  });
+
+  test('is refused when they no longer match', async () => {
+    mockDb.group.updateManyAndReturn.mockResolvedValue([]);
+    const api = await caller();
+    await expect(api.update(save)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message:
+        "This group's details have changed since you opened this page. Reload it to see the changes, then make your edit again.",
+    });
+  });
+
+  // The form sends the currency it loaded; someone else's change to it isn't this save's
+  test('is refused for that, not for a currency this save leaves alone', async () => {
+    mockDb.group.findUnique.mockResolvedValue({ currency: 'EUR' });
+    mockDb.expense.count.mockResolvedValue(1);
+    mockDb.settlement.count.mockResolvedValue(0);
+    mockDb.group.updateManyAndReturn.mockResolvedValue([]);
+    const api = await caller();
+    await expect(api.update(save)).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  test('still checks a currency the save changes', async () => {
+    mockDb.group.findUnique.mockResolvedValue({ currency: 'USD' });
+    mockDb.expense.count.mockResolvedValue(1);
+    mockDb.settlement.count.mockResolvedValue(0);
+    const api = await caller();
+    await expect(api.update({ ...save, currency: 'EUR' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(mockDb.group.updateManyAndReturn).not.toHaveBeenCalled();
   });
 });
 
@@ -189,7 +236,7 @@ describe('group and placeholder names are trimmed', () => {
   test('update refuses a group name that is only whitespace', async () => {
     const api = await caller();
     await expect(api.update({ groupId: 'g1', name: '   ' })).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-    expect(mockDb.group.update).not.toHaveBeenCalled();
+    expect(mockDb.group.updateManyAndReturn).not.toHaveBeenCalled();
   });
 
   test('addPlaceholder refuses a name that is only whitespace', async () => {

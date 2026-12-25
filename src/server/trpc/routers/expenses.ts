@@ -357,6 +357,10 @@ export const expensesRouter = createTRPCRouter({
           paidById: z.string().optional(),
           splitMode: z.nativeEnum(SplitMode).optional(),
           shares: expenseSharesArraySchema.optional(),
+          // The updatedAt of the expense the edit was made from (#413). The edit page sends every
+          // field, so a save made from an older expense would undo the changes since; it's refused
+          // instead. Not checked when left out.
+          expectedUpdatedAt: z.string().datetime().optional(),
         })
         .refine((data) => !data.amount || data.shares, {
           message: 'Shares are required when updating the amount',
@@ -390,7 +394,24 @@ export const expensesRouter = createTRPCRouter({
         throw new AppError('FORBIDDEN', 'onlyCreatorEditsExpense');
       }
 
-      const { groupId, expenseId, shares, currency: inputCurrency, exchangeRate: inputExchangeRate, ...data } = input;
+      const {
+        groupId,
+        expenseId,
+        shares,
+        currency: inputCurrency,
+        exchangeRate: inputExchangeRate,
+        expectedUpdatedAt,
+        ...data
+      } = input;
+
+      // Before the checks below, which compare the edit with the expense as it is now;
+      // the same check under the row lock is the one that holds (#413)
+      const requireUnchanged = (updatedAt: Date) => {
+        if (expectedUpdatedAt !== undefined && updatedAt.getTime() !== Date.parse(expectedUpdatedAt)) {
+          throw new AppError('CONFLICT', 'expenseChangedElsewhere');
+        }
+      };
+      requireUnchanged(existing.updatedAt);
 
       if (shares) {
         const expectedAmount = data.amount ?? existing.amount;
@@ -442,12 +463,15 @@ export const expensesRouter = createTRPCRouter({
         // expense, so editing it keeps that part theirs instead of moving it onto
         // someone else, but isn't put in a part they didn't have (#284, #323). Who has
         // which part is read under the expense's row lock, so two edits at once
-        // can't each check against what the other is replacing, and a delete
-        // that got in first is seen (#327).
-        const [stored] = await tx.$queryRaw<{ paidById: string; deletedAt: Date | null }[]>`
-          SELECT "paidById", "deletedAt" FROM "Expense" WHERE "id" = ${expenseId} FOR NO KEY UPDATE`;
+        // can't each check against what the other is replacing, and a delete (#327)
+        // or an edit (#413) that got in first is seen.
+        const [stored] = await tx.$queryRaw<{ paidById: string; deletedAt: Date | null; updatedAt: Date }[]>`
+          SELECT "paidById", "deletedAt", "updatedAt" FROM "Expense" WHERE "id" = ${expenseId} FOR NO KEY UPDATE`;
         if (stored?.deletedAt) {
           throw new AppError('BAD_REQUEST', 'editDeletedExpense');
+        }
+        if (stored) {
+          requireUnchanged(stored.updatedAt);
         }
         const storedShareIds = (await tx.expenseShare.findMany({ where: { expenseId }, select: { userId: true } })).map(
           (s) => s.userId,

@@ -981,3 +981,105 @@ describe('amounts in a currency with no decimals', () => {
     expect(mockDb.expense.update.mock.calls[0]![0].data).toMatchObject({ baseCurrencyAmount: 150300 });
   });
 });
+
+// #413: the edit form sends every field, so one opened before someone else's edit put the old
+// amount and split back
+describe('saving an edit form opened before the expense changed (#413)', () => {
+  const opened = new Date('2026-12-01T10:00:00.123Z');
+  const changed = new Date('2026-12-01T10:05:00.456Z');
+  const groceries = {
+    id: 'e1',
+    groupId: 'g1',
+    title: 'Groceries',
+    paidById: 'u1',
+    addedById: 'u1',
+    amount: 3000,
+    currency: 'USD',
+    exchangeRate: 1,
+    baseCurrencyAmount: null,
+    expenseDate: new Date('2026-11-30T10:00:00Z'),
+    deletedAt: null,
+    updatedAt: opened,
+  };
+  const save = {
+    groupId: 'g1',
+    expenseId: 'e1',
+    title: 'Groceries!',
+    amount: 3000,
+    shares: [{ userId: 'u1', amount: 3000 }],
+  };
+  const refusal = {
+    code: 'CONFLICT',
+    message:
+      'This expense has changed since you opened it. Reload the page to see the changes, then make your edit again.',
+  };
+  // What the row read under its lock says
+  let lockedRow: { paidById: string; deletedAt: Date | null; updatedAt: Date };
+
+  beforeEach(() => {
+    lockedRow = { paidById: 'u1', deletedAt: null, updatedAt: opened };
+    mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'USD' });
+    mockDb.expense.findUnique.mockResolvedValue(groceries);
+    mockDb.$queryRaw.mockImplementation(async (strings: string[]) =>
+      strings.join('?').includes('FROM "Expense"') ? [lockedRow] : [{ archivedAt: null }],
+    );
+    mockDb.expenseShare.findMany.mockResolvedValue([{ userId: 'u1' }]);
+    mockDb.groupMember.findFirst.mockResolvedValue({ userId: 'u1' });
+    mockDb.groupMember.count.mockResolvedValue(1);
+    mockDb.expense.update.mockResolvedValue({ id: 'e1' });
+    mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
+  });
+
+  function expectNothingWritten() {
+    expect(mockDb.expenseShare.deleteMany).not.toHaveBeenCalled();
+    expect(mockDb.expenseShare.createMany).not.toHaveBeenCalled();
+    expect(mockDb.expense.update).not.toHaveBeenCalled();
+    expect(mockDb.activityLog.create).not.toHaveBeenCalled();
+  }
+
+  test('is refused, writing nothing', async () => {
+    mockDb.expense.findUnique.mockResolvedValue({ ...groceries, updatedAt: changed });
+    lockedRow.updatedAt = changed;
+    const api = await caller();
+    await expect(api.update({ ...save, expectedUpdatedAt: opened.toISOString() })).rejects.toMatchObject(refusal);
+    expectNothingWritten();
+  });
+
+  // Checking the form's old amount against the new currency would blame the amount instead
+  test('is refused for that, not for what the form no longer fits', async () => {
+    mockDb.expense.findUnique.mockResolvedValue({ ...groceries, currency: 'JPY', updatedAt: changed });
+    lockedRow.updatedAt = changed;
+    const api = await caller();
+    await expect(
+      api.update({
+        ...save,
+        amount: 3050,
+        shares: [{ userId: 'u1', amount: 3050 }],
+        expectedUpdatedAt: opened.toISOString(),
+      }),
+    ).rejects.toMatchObject(refusal);
+    expectNothingWritten();
+  });
+
+  test('is refused when the change lands while the save is on its way', async () => {
+    lockedRow.updatedAt = changed;
+    const api = await caller();
+    await expect(api.update({ ...save, expectedUpdatedAt: opened.toISOString() })).rejects.toMatchObject(refusal);
+    expectNothingWritten();
+  });
+
+  test('goes ahead when nothing changed, and the check itself is not stored', async () => {
+    const api = await caller();
+    await api.update({ ...save, expectedUpdatedAt: opened.toISOString() });
+    const { data } = mockDb.expense.update.mock.calls[0]![0];
+    expect(data).toMatchObject({ title: 'Groceries!', amount: 3000 });
+    expect(data).not.toHaveProperty('expectedUpdatedAt');
+  });
+
+  test('is not checked for an API caller that sends no version', async () => {
+    lockedRow.updatedAt = changed;
+    const api = await caller();
+    await api.update(save);
+    expect(mockDb.expense.update).toHaveBeenCalled();
+  });
+});

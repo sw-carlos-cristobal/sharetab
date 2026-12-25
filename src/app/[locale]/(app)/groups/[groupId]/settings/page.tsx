@@ -45,7 +45,7 @@ function GroupDetailsForm({
 }: {
   groupId: string;
   initialName: string;
-  initialDescription: string;
+  initialDescription: string | null;
   initialCurrency: string;
   /** Only owners and admins can change the details (#279) */
   readOnly: boolean;
@@ -54,11 +54,18 @@ function GroupDetailsForm({
   const utils = trpc.useUtils();
 
   const [name, setName] = useState(initialName);
-  const [description, setDescription] = useState(initialDescription);
+  const [description, setDescription] = useState(initialDescription ?? '');
   const [currency, setCurrency] = useState(initialCurrency);
+  // The details the form was last in step with, which a save must still find (#413)
+  const [loaded, setLoaded] = useState({
+    name: initialName,
+    description: initialDescription,
+    currency: initialCurrency,
+  });
 
   const updateGroup = trpc.groups.update.useMutation({
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      setLoaded({ name: saved.name, description: saved.description, currency: saved.currency });
       utils.groups.get.invalidate({ groupId });
       utils.groups.list.invalidate();
     },
@@ -72,6 +79,7 @@ function GroupDetailsForm({
       name: name.trim(),
       description: description || undefined,
       currency: currency || undefined,
+      expected: loaded,
     });
   }
 
@@ -218,7 +226,10 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
   }
 
   // The controls below depend on the caller's role, so wait for it rather than flash the wrong ones
-  if (group.isLoading || profile.isLoading) return <LoadingSpinner />;
+  // Also wait for a read that finishes after this page opened, so the details form doesn't start from
+  // the copy an earlier page loaded. If that read fails, the cached copy fills the form, and the
+  // server still refuses a save made from out-of-date details (#413)
+  if (group.isLoading || !group.isFetchedAfterMount || profile.isLoading) return <LoadingSpinner />;
   if (!group.data) return <p className="text-destructive">{t('settings.notFound')}</p>;
 
   const placeholders = group.data.members
@@ -283,7 +294,7 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
       <GroupDetailsForm
         groupId={groupId}
         initialName={group.data.name}
-        initialDescription={group.data.description ?? ''}
+        initialDescription={group.data.description}
         initialCurrency={group.data.currency}
         readOnly={!isOwnerOrAdmin}
       />
