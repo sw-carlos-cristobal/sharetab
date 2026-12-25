@@ -168,6 +168,27 @@ describe('changing the group currency', () => {
     await api.update({ groupId: 'g1', currency: 'EUR' });
     expect(mockDb.group.updateManyAndReturn).toHaveBeenCalled();
   });
+
+  // #576: an expense added between the count and the change got past the lock on the currency.
+  // Every expense and payment write holds the group's row FOR SHARE (lockActiveGroup), so under
+  // this lock the counts are final until the change is in.
+  test('counts expenses and payments, then changes it, under the group lock', async () => {
+    mockDb.expense.count.mockResolvedValue(0);
+    mockDb.settlement.count.mockResolvedValue(0);
+    const api = await caller();
+    await api.update({ groupId: 'g1', currency: 'EUR' });
+
+    const [strings] = mockDb.$queryRaw.mock.calls[0]!;
+    expect((strings as string[]).join('?')).toMatch(/FROM "Group" WHERE "id" = \? FOR NO KEY UPDATE/);
+    const order = [
+      mockDb.$transaction,
+      mockDb.$queryRaw,
+      mockDb.expense.count,
+      mockDb.settlement.count,
+      mockDb.group.updateManyAndReturn,
+    ].map((fn) => fn.mock.invocationCallOrder[0]!);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
 });
 
 // #413: the settings form sends the name, description and currency together, so one opened
@@ -2347,6 +2368,21 @@ describe('merging a placeholder into a member', () => {
     await api.mergePlaceholder({ groupId: 'g1', placeholderUserId: 'p1', realUserId: 'bob' });
     expect(mockDb.expenseShare.update).toHaveBeenCalledWith({ where: { id: 's-p1' }, data: { userId: 'bob' } });
     expect(mockDb.expense.update).not.toHaveBeenCalled();
+  });
+
+  // #576: moving only a share left the expense's updatedAt alone, so an edit form opened before the
+  // merge could still save over it. Before the shares are read: an edit holds the expense's row
+  // while it replaces them, so the merge waits for it here instead of deadlocking with it.
+  test('moves updatedAt on every expense the placeholder has a share in, before reading the shares', async () => {
+    const api = await caller();
+    await api.mergePlaceholder({ groupId: 'g1', placeholderUserId: 'p1', realUserId: 'bob' });
+    expect(mockDb.expense.updateMany.mock.calls[0]![0]).toEqual({
+      where: { groupId: 'g1', shares: { some: { userId: 'p1' } } },
+      data: { updatedAt: expect.any(Date) },
+    });
+    expect(mockDb.expense.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mockDb.expenseShare.findMany.mock.invocationCallOrder[0]!,
+    );
   });
 
   // Recomputing units or percentages for the merged person can land a cent away

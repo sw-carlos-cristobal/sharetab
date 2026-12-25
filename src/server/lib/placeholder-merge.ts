@@ -97,6 +97,15 @@ export async function mergePlaceholderIntoUser(
     },
   });
 
+  // A share handed over changes its expense, so an edit form opened before the merge is refused
+  // (`expectedUpdatedAt`, #576); the expenses they paid or added move theirs further down. Before
+  // the shares are read, since an edit locks the expense's row before it replaces the shares: one
+  // in progress is waited for here, and its shares are then seen.
+  await tx.expense.updateMany({
+    where: { groupId, shares: { some: { userId: placeholderUserId } } },
+    data: { updatedAt: new Date() },
+  });
+
   const shares = await tx.expenseShare.findMany({
     where: { userId: placeholderUserId, expense: { groupId } },
     include: { expense: { select: { splitMode: true } } },

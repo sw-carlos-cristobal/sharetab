@@ -190,33 +190,38 @@ export const groupsRouter = createTRPCRouter({
       }
       const { groupId, expected, ...data } = input;
 
-      // The currency the page loaded isn't a change to it: if it's no longer the group's, the
-      // update below matches nothing
-      if (data.currency && data.currency !== expected?.currency) {
-        const existing = await ctx.db.group.findUnique({
-          where: { id: groupId },
-          select: { currency: true },
-        });
-        if (existing && data.currency.toUpperCase() !== existing.currency.toUpperCase()) {
-          const [expenseCount, settlementCount] = await Promise.all([
-            ctx.db.expense.count({ where: { groupId }, take: 1 }),
-            ctx.db.settlement.count({ where: { groupId }, take: 1 }),
-          ]);
-          if (expenseCount > 0 || settlementCount > 0) {
-            throw new AppError('BAD_REQUEST', 'currencyLocked');
+      return ctx.db.$transaction(async (tx) => {
+        // The currency the page loaded isn't a change to it: if it's no longer the group's, the
+        // update below matches nothing
+        if (data.currency && data.currency !== expected?.currency) {
+          // Waits for expenses and payments being recorded, and holds off new ones until the change
+          // is in, so none lands between the counts and the update (#576)
+          await lockGroupMembers(tx, groupId);
+          const existing = await tx.group.findUnique({
+            where: { id: groupId },
+            select: { currency: true },
+          });
+          if (existing && data.currency.toUpperCase() !== existing.currency.toUpperCase()) {
+            const [expenseCount, settlementCount] = await Promise.all([
+              tx.expense.count({ where: { groupId }, take: 1 }),
+              tx.settlement.count({ where: { groupId }, take: 1 }),
+            ]);
+            if (expenseCount > 0 || settlementCount > 0) {
+              throw new AppError('BAD_REQUEST', 'currencyLocked');
+            }
           }
         }
-      }
 
-      // One statement, so a change that lands first is seen
-      const [group] = await ctx.db.group.updateManyAndReturn({
-        where: { id: groupId, ...expected },
-        data: stripUndefined(data),
+        // One statement, so a change that lands first is seen
+        const [group] = await tx.group.updateManyAndReturn({
+          where: { id: groupId, ...expected },
+          data: stripUndefined(data),
+        });
+        if (!group) {
+          throw new AppError('CONFLICT', 'groupChangedElsewhere');
+        }
+        return group;
       });
-      if (!group) {
-        throw new AppError('CONFLICT', 'groupChangedElsewhere');
-      }
-      return group;
     }),
 
   delete: groupMemberProcedure.input(z.object({ groupId: z.string() })).mutation(async ({ ctx, input }) => {
