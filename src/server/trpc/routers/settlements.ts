@@ -157,7 +157,7 @@ export const settlementsRouter = createTRPCRouter({
       }
 
       const settlement = await ctx.db.$transaction(async (tx) => {
-        await lockActiveGroup(tx, input.groupId, 'archivedCreateSettlement');
+        await lockActiveGroup(tx, input.groupId, 'archivedCreateSettlement', group?.currency);
         if (!wholeUnits) {
           const balances = await loadGroupBalances(tx, input.groupId);
           const net = (userId: string) => balances.find((b) => b.userId === userId)?.net ?? 0;

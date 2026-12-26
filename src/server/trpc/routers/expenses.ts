@@ -271,7 +271,7 @@ export const expensesRouter = createTRPCRouter({
       }
 
       const expense = await ctx.db.$transaction(async (tx) => {
-        await lockActiveGroup(tx, input.groupId, 'archivedAddExpense');
+        await lockActiveGroup(tx, input.groupId, 'archivedAddExpense', group?.currency);
 
         // Validate paidById is a member of the group (after the lock, so someone
         // leaving meanwhile is either gone or waits for this, #279). Someone

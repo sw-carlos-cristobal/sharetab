@@ -97,9 +97,32 @@ export async function mergePlaceholderIntoUser(
     },
   });
 
+  // Handing over a share changes its expense, so an edit form opened before the merge has to be
+  // refused (`expectedUpdatedAt`, #576). This locks every expense the placeholder is already in
+  // (their share, paid or added by them) before the merge writes anything in one: an edit locks the
+  // expense's row before it replaces the shares, so an edit of one of these that's in progress is
+  // waited for here.
+  await tx.expense.updateMany({
+    where: {
+      groupId,
+      OR: [
+        { shares: { some: { userId: placeholderUserId } } },
+        { paidById: placeholderUserId },
+        { addedById: placeholderUserId },
+      ],
+    },
+    data: { updatedAt: new Date() },
+  });
+
   const shares = await tx.expenseShare.findMany({
     where: { userId: placeholderUserId, expense: { groupId } },
     include: { expense: { select: { splitMode: true } } },
+  });
+  // Again for the shares found: an edit that added the placeholder to another expense may have
+  // finished since the statement above
+  await tx.expense.updateMany({
+    where: { id: { in: shares.map((share) => share.expenseId) } },
+    data: { updatedAt: new Date() },
   });
   for (const share of shares) {
     const existing = await tx.expenseShare.findUnique({
