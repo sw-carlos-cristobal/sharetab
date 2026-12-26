@@ -81,10 +81,14 @@ function GroupDetailsForm({
   });
 
   const [reloaded, setReloaded] = useState(false);
+  // Save is off while the latest version is read: one sent then would be refused, and `reset` below
+  // would clear the refusal
+  const [reloading, setReloading] = useState(false);
 
   // After a refused save: what someone else changed shows their values, and the rest stays as typed (#576)
   async function reload() {
-    const latest = await readLatest();
+    setReloading(true);
+    const latest = await readLatest().finally(() => setReloading(false));
     if (!latest) return false;
     if (latest.name !== loaded.name) setName(latest.name);
     if (latest.description !== loaded.description) setDescription(latest.description ?? '');
@@ -152,7 +156,7 @@ function GroupDetailsForm({
             )}
           </div>
           {!readOnly && (
-            <Button type="submit" disabled={updateGroup.isPending}>
+            <Button type="submit" disabled={reloading || updateGroup.isPending}>
               {updateGroup.isPending ? t('settings.saving') : t('settings.saveChanges')}
             </Button>
           )}

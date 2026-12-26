@@ -270,6 +270,9 @@ function EditExpenseForm({
   // mounts them again
   const [splitEditorKey, setSplitEditorKey] = useState(0);
   const [reloaded, setReloaded] = useState<'split' | 'other' | null>(null);
+  // Save is off while the latest version is read: one sent then would be refused, and `reset` below
+  // would clear the refusal
+  const [reloading, setReloading] = useState(false);
 
   const updateExpense = trpc.expenses.update.useMutation({
     onSuccess: () => {
@@ -280,7 +283,8 @@ function EditExpenseForm({
   // After a refused save: the parts someone else changed show their version, the amount, currency,
   // rate and split all together, and the others stay as typed
   async function reload() {
-    const latest = await readLatest();
+    setReloading(true);
+    const latest = await readLatest().finally(() => setReloading(false));
     if (!latest) return false;
     const changed = changedParts(expense, latest.expense);
     if (changed.title) setTitle(latest.expense.title);
@@ -294,6 +298,9 @@ function EditExpenseForm({
       setUseManualRate(rate !== '');
       setSplitMode(splitEditorSeed(latest.expense.splitMode, []).mode);
       setSplitEditorKey((key) => key + 1);
+      // Save stays off until the editor, mounted again, reports its shares: the old ones would be
+      // sent with the new version
+      setShares([]);
     }
     setExpense(latest.expense);
     setGroup(latest.group);
@@ -586,7 +593,13 @@ function EditExpenseForm({
               className="w-full"
               // After a save too, until the expense's page opens: a second one would be refused, since
               // the first changed the expense (#413)
-              disabled={updateExpense.isPending || updateExpense.isSuccess || amountCents <= 0 || shares.length === 0}
+              disabled={
+                reloading ||
+                updateExpense.isPending ||
+                updateExpense.isSuccess ||
+                amountCents <= 0 ||
+                shares.length === 0
+              }
             >
               {updateExpense.isPending ? t('edit.submitting') : t('edit.submit')}
             </Button>

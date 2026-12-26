@@ -520,8 +520,12 @@ test.describe('Reload on a refused save (#576)', () => {
 
       // One that fails says so and can be tried again
       const { recover } = await failQuery(page, 'expenses.get');
+      const save = page.getByRole('button', { name: 'Save changes' });
       await loadLatest(page);
+      // A save sent now would be refused, and a reload that succeeds would clear the refusal
+      await expect(save).toBeDisabled();
       await expect(page.getByText('Something went wrong. Please try again.')).toBeVisible({ timeout: 30000 });
+      await expect(save).toBeEnabled();
       recover();
       await loadLatest(page);
 

@@ -189,12 +189,17 @@ describe('changing the group currency', () => {
 
     const [strings] = tx.$queryRaw.mock.calls[0]!;
     expect((strings as string[]).join('?')).toMatch(/FROM "Group" WHERE "id" = \? FOR NO KEY UPDATE/);
-    const order = [tx.$queryRaw, tx.expense.count, tx.settlement.count, tx.group.updateManyAndReturn].map(
-      (fn) => fn.mock.invocationCallOrder[0]!,
-    );
+    const order = [
+      tx.$queryRaw,
+      tx.group.findUnique,
+      tx.expense.count,
+      tx.settlement.count,
+      tx.group.updateManyAndReturn,
+    ].map((fn) => fn.mock.invocationCallOrder[0]!);
     expect(order).toEqual([...order].sort((x, y) => x - y));
     for (const outside of [
       mockDb.$queryRaw,
+      mockDb.group.findUnique,
       mockDb.expense.count,
       mockDb.settlement.count,
       mockDb.group.updateManyAndReturn,
