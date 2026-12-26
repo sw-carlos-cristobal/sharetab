@@ -26,7 +26,7 @@
     "copyFailed": "No se pudo copiar el enlace al portapapeles",
     "retry": "Reintentar",
     "loadLatest": "Cargar la versión más reciente",
-    "latestLoaded": "Esta es ahora la versión más reciente. Lo que otra persona cambió muestra sus valores, y todo lo demás que escribiste sigue aquí."
+    "latestLoaded": "Esta es ahora la versión más reciente. Lo que había cambiado muestra los nuevos valores, y todo lo demás que escribiste sigue aquí."
   },
   "brand": {
     "name": "ShareTab",

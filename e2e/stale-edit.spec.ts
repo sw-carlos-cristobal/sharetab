@@ -361,6 +361,7 @@ test.describe('Saving a form after the expense was restored or merged', () => {
       expect(merged.ok()).toBe(true);
       await refocus(page, 'expenses.get');
       await expect(page.getByText('Dave')).toHaveCount(0);
+      await expect(page.getByText('former group members')).toHaveCount(0);
       await page.locator('#amount').fill('40');
       const saved = page.waitForResponse((r) => r.url().includes('expenses.update'));
       await saveExpense(page);
@@ -484,7 +485,7 @@ test.describe('Reload on a refused save (#576)', () => {
       await expect(page.locator('#category')).toHaveValue('Food');
       await expect(staleExpense(page)).toHaveCount(0);
       // The typed 31 is gone, so the notice says so
-      await expect(page.getByText('Someone else changed the amount, currency, exchange rate or split')).toBeVisible();
+      await expect(page.getByText('The amount, currency, exchange rate or split had changed')).toBeVisible();
 
       await saveExpense(page);
       await page.waitForURL((url) => url.pathname === expensePath(g.groupId, g.expenseId));

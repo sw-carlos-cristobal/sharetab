@@ -168,6 +168,10 @@ function EditExpenseForm({
     setGroupFromPage(latestGroup);
     setGroup(latestGroup);
   }
+  // The member list read together with `expense`. The split editors' opening values and the warning
+  // about former members come from this pair: a placeholder merged since is in neither list of the
+  // page's latest one, and would look like a former member whose share went to the payer.
+  const [groupLoadedWith, setGroupLoadedWith] = useState(latestGroup);
   const isItemSplit = expense.splitMode === 'ITEM';
 
   const [title, setTitle] = useState(expense.title);
@@ -199,8 +203,8 @@ function EditExpenseForm({
   // amounts still sum to the total and PERCENTAGE still sums to 100, keeping
   // the expense saveable — and a warning banner tells the user to review it.
   const { savedShares, hasFormerMemberShares } = useMemo(() => {
-    const currentMemberIds = new Set(group.members.map((m) => m.user.id));
-    const keptIds = new Set(shareChoices.map((m) => m.user.id));
+    const currentMemberIds = new Set(groupLoadedWith.members.map((m) => m.user.id));
+    const keptIds = new Set([...groupLoadedWith.members, ...groupLoadedWith.removedMembers].map((m) => m.user.id));
     const toSeed = (s: ExpenseData['shares'][number]): ShareEntry => ({
       userId: s.userId,
       amount: s.amount,
@@ -217,7 +221,7 @@ function EditExpenseForm({
     const droppedUnits = dropped.reduce((sum, s) => sum + (s.shares ?? 0), 0);
     const targetId = currentMemberIds.has(expense.paidById)
       ? expense.paidById
-      : (kept.find((s) => currentMemberIds.has(s.userId))?.userId ?? group.members[0]?.user.id);
+      : (kept.find((s) => currentMemberIds.has(s.userId))?.userId ?? groupLoadedWith.members[0]?.user.id);
     if (!targetId) {
       return { savedShares: kept, hasFormerMemberShares: true };
     }
@@ -254,7 +258,7 @@ function EditExpenseForm({
       ),
       hasFormerMemberShares: true,
     };
-  }, [expense, group, shareChoices]);
+  }, [expense, groupLoadedWith]);
   const {
     mode: initialSplitMode,
     initialSelected,
@@ -303,6 +307,7 @@ function EditExpenseForm({
       setShares([]);
     }
     setExpense(latest.expense);
+    setGroupLoadedWith(latest.group);
     setGroup(latest.group);
     updateExpense.reset();
     setReloaded(changed.split ? 'split' : 'other');

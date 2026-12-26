@@ -26,7 +26,7 @@
     "copyFailed": "Não foi possível copiar o link para a área de transferência",
     "retry": "Tentar novamente",
     "loadLatest": "Carregar a versão mais recente",
-    "latestLoaded": "Esta é agora a versão mais recente. O que outra pessoa alterou mostra os novos valores, e o resto do que você digitou continua aqui."
+    "latestLoaded": "Esta é agora a versão mais recente. O que tinha sido alterado mostra os novos valores, e o resto do que você digitou continua aqui."
   },
   "brand": {
     "name": "ShareTab",

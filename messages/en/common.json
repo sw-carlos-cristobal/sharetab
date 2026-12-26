@@ -26,7 +26,7 @@
     "copyFailed": "Could not copy link to clipboard",
     "retry": "Retry",
     "loadLatest": "Load latest version",
-    "latestLoaded": "This is the latest version now. What someone else changed shows their values, and everything else you typed is still here."
+    "latestLoaded": "This is the latest version now. What had changed shows the new values, and everything else you typed is still here."
   },
   "brand": {
     "name": "ShareTab",
