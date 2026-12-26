@@ -39,7 +39,8 @@
     "submitting": "Speichern...",
     "backToExpense": "Zurück zur Ausgabe",
     "itemSplitWarning": "Diese Ausgabe wurde aus einem Belegscan erstellt (ARTIKEL-Aufteilung). Beim Bearbeiten wird sie in einen Standard-Aufteilungsmodus umgewandelt.",
-    "formerMemberSharesWarning": "Diese Ausgabe enthält Anteile ehemaliger Gruppenmitglieder. Ihr Anteil wurde dem Zahler zugewiesen – überprüfen Sie die Aufteilung vor dem Speichern."
+    "formerMemberSharesWarning": "Diese Ausgabe enthält Anteile ehemaliger Gruppenmitglieder. Ihr Anteil wurde dem Zahler zugewiesen – überprüfen Sie die Aufteilung vor dem Speichern.",
+    "latestSplitLoaded": "Jetzt wird die neueste Version angezeigt. Jemand anderes hat den Betrag, die Währung, den Wechselkurs oder die Aufteilung geändert, daher zeigen sie alle die neueste Version. Ihre Eingaben in den anderen Feldern sind noch da, sofern diese nicht ebenfalls geändert wurden."
   },
   "detail": {
     "paidBy": "Bezahlt von",

@@ -130,7 +130,7 @@ describe('a group archived while a receipt was being finished (#289)', () => {
   });
 
   test('an active group is locked FOR SHARE inside the transaction, before the write', async () => {
-    locksRead({ archivedAt: null });
+    locksRead({ archivedAt: null, currency: 'USD' });
     mockDb.expense.create.mockResolvedValue({ id: 'e1' });
     const api = await caller();
     await api.assignItemsAndCreateExpense(finish);
@@ -146,7 +146,7 @@ describe('a group archived while a receipt was being finished (#289)', () => {
 
   // Codex on #308: see the expenses test of the same name
   test('assignItemsAndCreateExpense checks its people are members inside the transaction, after the lock', async () => {
-    locksRead({ archivedAt: null });
+    locksRead({ archivedAt: null, currency: 'USD' });
     mockDb.expense.create.mockResolvedValue({ id: 'e1' });
     const api = await caller();
     await api.assignItemsAndCreateExpense(finish);
@@ -166,7 +166,7 @@ describe('a group archived while a receipt was being finished (#289)', () => {
   // claim session uses it (#318), so an expense that passed the checks above just before
   // must see that under the receipt's lock, not link a receipt the group can no longer open
   test('a receipt taken off the group meanwhile is refused, writing nothing', async () => {
-    locksRead({ archivedAt: null }, { groupId: null });
+    locksRead({ archivedAt: null, currency: 'USD' }, { groupId: null });
     const api = await caller();
     await expect(api.assignItemsAndCreateExpense(finish)).rejects.toMatchObject({
       code: 'CONFLICT',
@@ -177,7 +177,7 @@ describe('a group archived while a receipt was being finished (#289)', () => {
   });
 
   test('a receipt deleted meanwhile is refused, writing nothing', async () => {
-    locksRead({ archivedAt: null }, null);
+    locksRead({ archivedAt: null, currency: 'USD' }, null);
     const api = await caller();
     await expect(api.assignItemsAndCreateExpense(finish)).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(mockDb.expense.create).not.toHaveBeenCalled();
@@ -558,6 +558,9 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
   type Item = { id: string; totalPrice: number };
   type Assignment = { receiptItemId: string; userIds: string[] };
 
+  // The group's currency as its row lock reads it
+  let lockedCurrency: string;
+
   function scanned(
     items: Item[],
     extractedData: { subtotal: number; tax: number; tip: number; currency?: string; date?: string },
@@ -577,7 +580,7 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
     mockDb.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
       strings.join('?').includes('FROM "Receipt"')
         ? [{ groupId: 'g1', status: 'COMPLETED', extractedData: stored }]
-        : [{ archivedAt: null }],
+        : [{ archivedAt: null, currency: lockedCurrency }],
     );
     // The items as they are when the expense is made, read under the receipt's lock
     mockDb.receiptItem.findMany.mockResolvedValue(items);
@@ -634,13 +637,27 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
   beforeEach(() => {
     mockDb.groupMember.findUnique.mockResolvedValue({ role: 'MEMBER', userId: 'u1', groupId: 'g1' });
     mockDb.groupMember.findMany.mockResolvedValue([{ userId: 'alice' }, { userId: 'bob' }, { userId: 'carol' }]);
+    lockedCurrency = 'USD';
     mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'USD' });
     mockDb.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
-      strings.join('?').includes('FROM "Receipt"') ? [{ groupId: 'g1', status: 'COMPLETED' }] : [{ archivedAt: null }],
+      strings.join('?').includes('FROM "Receipt"')
+        ? [{ groupId: 'g1', status: 'COMPLETED' }]
+        : [{ archivedAt: null, currency: lockedCurrency }],
     );
     mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
     mockDb.expense.create.mockResolvedValue({ id: 'e1' });
     vi.mocked(getExchangeRate).mockReset();
+  });
+
+  // #576: see the expenses test of the same name
+  test('refuses when the group currency changed since it was read', async () => {
+    const items = [{ id: 'i1', totalPrice: 2000 }];
+    scanned(items, { subtotal: 2000, tax: 0, tip: 0 });
+    lockedCurrency = 'EUR';
+    await expectRefused([{ receiptItemId: 'i1', userIds: ['alice'] }], {
+      code: 'CONFLICT',
+      message: expect.stringContaining("This group's currency just changed"),
+    });
   });
 
   test('an item the scan missed, added by hand (the steps in the issue)', async () => {
@@ -1006,6 +1023,7 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
     const everyone = [{ receiptItemId: 'i1', userIds: ['alice', 'bob', 'carol'] }];
 
     beforeEach(() => {
+      lockedCurrency = 'JPY';
       mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'JPY' });
     });
 
@@ -1051,7 +1069,7 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
     mockDb.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
       strings.join('?').includes('FROM "Receipt"')
         ? [{ groupId: 'g1', status: 'COMPLETED', extractedData: { subtotal: 2000, tax: 0, tip: 0, currency: 'GBP' } }]
-        : [{ archivedAt: null }],
+        : [{ archivedAt: null, currency: lockedCurrency }],
     );
     await expectRefused(
       [{ receiptItemId: 'i1', userIds: ['alice'] }],
@@ -1123,7 +1141,9 @@ describe("a receipt's saved split matches the receipt page's preview (#364)", ()
   test('a receipt being scanned again meanwhile is refused, writing nothing', async () => {
     scanned([{ id: 'i1', totalPrice: 2000 }], { subtotal: 2000, tax: 0, tip: 0 });
     mockDb.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
-      strings.join('?').includes('FROM "Receipt"') ? [{ groupId: 'g1', status: 'PROCESSING' }] : [{ archivedAt: null }],
+      strings.join('?').includes('FROM "Receipt"')
+        ? [{ groupId: 'g1', status: 'PROCESSING' }]
+        : [{ archivedAt: null, currency: lockedCurrency }],
     );
     await expectRefused([{ receiptItemId: 'i1', userIds: ['alice'] }], {
       code: 'BAD_REQUEST',
@@ -1288,7 +1308,7 @@ describe("a receipt's currency when the scan can't tell (#361)", () => {
     mockDb.$queryRaw.mockImplementation(async (strings: TemplateStringsArray) =>
       strings.join('?').includes('FROM "Receipt"')
         ? [{ groupId: 'g1', status: 'COMPLETED', extractedData }]
-        : [{ archivedAt: null }],
+        : [{ archivedAt: null, currency: 'EUR' }],
     );
     mockDb.$transaction.mockImplementation(async (fn: (tx: typeof mockDb) => unknown) => fn(mockDb));
     mockDb.expense.create.mockResolvedValue({ id: 'e1' });

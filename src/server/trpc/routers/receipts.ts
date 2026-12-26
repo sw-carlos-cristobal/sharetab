@@ -550,7 +550,7 @@ export const receiptsRouter = createTRPCRouter({
 
       // All writes in a single transaction for atomicity
       const expense = await ctx.db.$transaction(async (tx) => {
-        await lockActiveGroup(tx, input.groupId, 'archivedCreateExpense');
+        await lockActiveGroup(tx, input.groupId, 'archivedCreateExpense', group!.currency);
 
         // Deleting the receipt from the pending list takes it off the group, and keeps it while
         // a claim session uses it (#318). Under its lock, that either waits for this expense

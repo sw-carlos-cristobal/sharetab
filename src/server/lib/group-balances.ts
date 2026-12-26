@@ -86,21 +86,35 @@ export async function requireSettledUp(
  * Check that the people the write involves are members after this, in the
  * same transaction: a member leaving takes lockGroupMembers, so a leave in
  * progress has either finished (and they're gone) or waits for this write.
+ *
+ * `currency` is the group currency the amounts were worked out in, which a write that
+ * may be the group's first expense or payment passes: groups.update changes the currency
+ * under lockGroupMembers while there are none, so one that got in since it was read is
+ * refused (#576). Once there is an expense the currency
+ * can't change; a payment holds it too, until a placeholder merge deletes it.
  */
-export async function lockActiveGroup(tx: Prisma.TransactionClient, groupId: string, message: ErrorKey): Promise<void> {
+export async function lockActiveGroup(
+  tx: Prisma.TransactionClient,
+  groupId: string,
+  message: ErrorKey,
+  currency?: string,
+): Promise<void> {
   // Prisma has no row-lock API
-  const [group] = await tx.$queryRaw<{ archivedAt: Date | null }[]>`
-    SELECT "archivedAt" FROM "Group" WHERE "id" = ${groupId} FOR SHARE`;
+  const [group] = await tx.$queryRaw<{ archivedAt: Date | null; currency: string }[]>`
+    SELECT "archivedAt", "currency" FROM "Group" WHERE "id" = ${groupId} FOR SHARE`;
   if (!group) {
     throw new AppError('NOT_FOUND');
   }
   if (group.archivedAt) {
     throw new AppError('BAD_REQUEST', message);
   }
+  if (currency !== undefined && group.currency !== currency) {
+    throw new AppError('CONFLICT', 'groupCurrencyChanged');
+  }
 }
 
 /**
- * Lock a group's row for a transaction that changes who is in it or their roles, so it
+ * Lock a group's row for a transaction that changes who is in it, their roles or its currency, so it
  * waits for every balance change in flight (each holds lockActiveGroup's FOR
  * SHARE) and holds off new ones until it ends. A balance read after this is
  * final until then, and a write that starts meanwhile finds the person gone

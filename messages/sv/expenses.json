@@ -39,7 +39,8 @@
     "submitting": "Sparar...",
     "backToExpense": "Tillbaka till utgiften",
     "itemSplitWarning": "Denna utgift skapades från en kvittoskanning (ARTIKELUPPDELNING). Redigering konverterar den till ett standarduppdelningsläge.",
-    "formerMemberSharesWarning": "Den här utgiften innehåller andelar för tidigare gruppmedlemmar. Deras del har flyttats till betalaren – granska uppdelningen innan du sparar."
+    "formerMemberSharesWarning": "Den här utgiften innehåller andelar för tidigare gruppmedlemmar. Deras del har flyttats till betalaren – granska uppdelningen innan du sparar.",
+    "latestSplitLoaded": "Nu visas den senaste versionen. Någon annan har ändrat beloppet, valutan, växelkursen eller uppdelningen, så alla dessa visar den senaste versionen. Det du skrev i de andra fälten finns kvar, om inte även de ändrades."
   },
   "detail": {
     "paidBy": "Betalad av",

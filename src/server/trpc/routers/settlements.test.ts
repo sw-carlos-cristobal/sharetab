@@ -186,7 +186,7 @@ describe('a group archived while a payment was on its way (#289)', () => {
   });
 
   test('an active group is locked FOR SHARE inside the transaction, before the write', async () => {
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.settlement.create.mockResolvedValue({ id: 's2' });
     asRole('MEMBER', 'bob');
     const api = await caller('bob');
@@ -198,9 +198,22 @@ describe('a group archived while a payment was on its way (#289)', () => {
     expect(locked).toBeLessThan(mockDb.settlement.create.mock.invocationCallOrder[0]!);
   });
 
+  // #576: see the expenses test of the same name
+  test('create refuses when the group currency changed since it was read, recording nothing', async () => {
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'EUR' }]);
+    asRole('MEMBER', 'bob');
+    const api = await caller('bob');
+    await expect(api.create({ groupId: 'g1', toId: 'alice', amount: 500 })).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining("This group's currency just changed"),
+    });
+    expect(mockDb.settlement.create).not.toHaveBeenCalled();
+    expect(mockDb.activityLog.create).not.toHaveBeenCalled();
+  });
+
   // Codex on #308: see the expenses test of the same name
   test('create checks the payer and recipient are members inside the transaction, after the lock', async () => {
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.settlement.create.mockResolvedValue({ id: 's2' });
     asRole('MEMBER', 'bob');
     const api = await caller('bob');
@@ -233,7 +246,7 @@ describe('a payment with someone removed from the group', () => {
 
   beforeEach(() => {
     mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'USD' });
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.groupMember.count.mockResolvedValue(2);
     mockDb.groupMember.findMany.mockResolvedValue([{ userId: 'hal' }]);
     mockDb.expense.findMany.mockResolvedValue(aliceOwesHal);
@@ -545,6 +558,7 @@ test('settlements.list with deleted lists only the deleted payments, for the Del
 describe('a payment in a currency with no decimals', () => {
   beforeEach(() => {
     mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'JPY' });
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'JPY' }]);
     mockDb.groupMember.count.mockResolvedValue(2);
     mockDb.settlement.create.mockResolvedValue({ id: 's2' });
     asRole('MEMBER', 'bob');

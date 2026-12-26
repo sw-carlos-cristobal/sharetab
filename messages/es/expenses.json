@@ -39,7 +39,8 @@
     "itemSplitWarning": "Este gasto fue creado desde un escaneo de recibo (reparto por ARTÍCULO). Al editarlo se convertirá a un modo de reparto estándar.",
     "submit": "Guardar cambios",
     "submitting": "Guardando...",
-    "formerMemberSharesWarning": "Este gasto incluye partes de antiguos miembros del grupo. Su parte se ha reasignado a quien pagó; revisa el reparto antes de guardar."
+    "formerMemberSharesWarning": "Este gasto incluye partes de antiguos miembros del grupo. Su parte se ha reasignado a quien pagó; revisa el reparto antes de guardar.",
+    "latestSplitLoaded": "Esta es ahora la versión más reciente. Otra persona cambió el monto, la moneda, el tipo de cambio o el reparto, así que todos ellos muestran la versión más reciente. Lo que escribiste en los demás campos sigue aquí, salvo que también lo haya cambiado."
   },
   "detail": {
     "paidBy": "Pagado por",

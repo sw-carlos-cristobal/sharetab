@@ -287,7 +287,7 @@ describe('a group archived while a change was on its way (#289)', () => {
   });
 
   test('an active group is locked FOR SHARE inside the transaction, before the write', async () => {
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.expense.create.mockResolvedValue({ id: 'e2', shares: [] });
     const api = await caller();
     await api.create(newExpense);
@@ -298,11 +298,24 @@ describe('a group archived while a change was on its way (#289)', () => {
     expect(locked).toBeLessThan(mockDb.expense.create.mock.invocationCallOrder[0]!);
   });
 
+  // #576: the amount was converted for the currency read before the lock, so a change to it
+  // that landed in between left the group's first expense in, or converted to, the old one
+  test('create refuses when the group currency changed since it was read, writing nothing', async () => {
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'EUR' }]);
+    const api = await caller();
+    await expect(api.create(newExpense)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: expect.stringContaining("This group's currency just changed"),
+    });
+    expect(mockDb.expense.create).not.toHaveBeenCalled();
+    expect(mockDb.activityLog.create).not.toHaveBeenCalled();
+  });
+
   // Codex on #308: a write that checked its people were members before a leave
   // committed could still write them in afterwards. Checked after the group
   // lock, a leave in progress has either finished (and they're gone) or waits.
   test('create checks its people are members inside the transaction, after the lock', async () => {
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.expense.create.mockResolvedValue({ id: 'e2', shares: [] });
     const api = await caller();
     await api.create(newExpense);
@@ -316,7 +329,7 @@ describe('a group archived while a change was on its way (#289)', () => {
   });
 
   test('update checks its people are members inside the transaction, after the lock', async () => {
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'USD' }]);
     mockDb.expense.update.mockResolvedValue({ id: 'e1' });
     const api = await caller();
     await api.update({
@@ -892,7 +905,7 @@ describe('amounts in a currency with no decimals', () => {
 
   beforeEach(() => {
     mockDb.group.findUnique.mockResolvedValue({ archivedAt: null, currency: 'JPY' });
-    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, paidById: 'u1', deletedAt: null }]);
+    mockDb.$queryRaw.mockResolvedValue([{ archivedAt: null, currency: 'JPY', paidById: 'u1', deletedAt: null }]);
     mockDb.expense.findUnique.mockResolvedValue(storedYen);
     mockDb.groupMember.findFirst.mockResolvedValue({ userId: 'u1' });
     mockDb.groupMember.count.mockResolvedValue(3);
@@ -1010,8 +1023,7 @@ describe('saving an edit form opened before the expense changed (#413)', () => {
   };
   const refusal = {
     code: 'CONFLICT',
-    message:
-      'This expense has changed since you opened it. Reload the page to see the changes, then make your edit again.',
+    message: 'This expense has changed since you opened it. Load the latest version, then check it and save again.',
   };
   // What the row read under its lock says
   let lockedRow: { paidById: string; deletedAt: Date | null; updatedAt: Date };
@@ -1074,6 +1086,25 @@ describe('saving an edit form opened before the expense changed (#413)', () => {
     const { data } = mockDb.expense.update.mock.calls[0]![0];
     expect(data).toMatchObject({ title: 'Groceries!', amount: 3000 });
     expect(data).not.toHaveProperty('expectedUpdatedAt');
+  });
+
+  // A deleted expense has changed too, but reloading its form only finds it gone (#327)
+  test.each([
+    ['before the save', new Date()],
+    ['while the save is on its way', null],
+  ])('of an expense deleted %s, is refused for that', async (_, deletedAt) => {
+    mockDb.expense.findUnique.mockResolvedValue({
+      ...groceries,
+      deletedAt,
+      updatedAt: deletedAt ? changed : opened,
+    });
+    lockedRow = { ...lockedRow, deletedAt: new Date(), updatedAt: changed };
+    const api = await caller();
+    await expect(api.update({ ...save, expectedUpdatedAt: opened.toISOString() })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+      message: 'This expense was deleted. Restore it before editing it.',
+    });
+    expectNothingWritten();
   });
 
   test('is not checked for an API caller that sends no version', async () => {

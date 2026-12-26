@@ -31,7 +31,12 @@ import { InviteDialog } from '@/components/groups/invite-dialog';
 import { MergePlaceholderDialog } from '@/components/groups/merge-placeholder-dialog';
 import { TransferOwnershipDialog } from '@/components/groups/transfer-ownership-dialog';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { LoadError } from '@/components/load-error';
+import { ReloadLatest } from '@/components/reload-latest';
+import { formReads } from '@/lib/fresh-form';
 import { toast } from 'sonner';
+
+type GroupDetails = { name: string; description: string | null; currency: string };
 
 // Details form is a separate component so its state is initialized exactly
 // once from the loaded group data. The page invalidates `groups.get` whenever
@@ -42,6 +47,7 @@ function GroupDetailsForm({
   initialDescription,
   initialCurrency,
   readOnly,
+  readLatest,
 }: {
   groupId: string;
   initialName: string;
@@ -49,15 +55,18 @@ function GroupDetailsForm({
   initialCurrency: string;
   /** Only owners and admins can change the details (#279) */
   readOnly: boolean;
+  /** Reads the group again; null when that fails */
+  readLatest: () => Promise<GroupDetails | null>;
 }) {
   const t = useTranslations('groups');
+  const tCommon = useTranslations('common');
   const utils = trpc.useUtils();
 
   const [name, setName] = useState(initialName);
   const [description, setDescription] = useState(initialDescription ?? '');
   const [currency, setCurrency] = useState(initialCurrency);
   // The details the form was last in step with, which a save must still find (#413)
-  const [loaded, setLoaded] = useState({
+  const [loaded, setLoaded] = useState<GroupDetails>({
     name: initialName,
     description: initialDescription,
     currency: initialCurrency,
@@ -71,9 +80,29 @@ function GroupDetailsForm({
     },
   });
 
+  const [reloaded, setReloaded] = useState(false);
+  // Save is off while the latest version is read: one sent then would be refused, and `reset` below
+  // would clear the refusal
+  const [reloading, setReloading] = useState(false);
+
+  // After a refused save: what someone else changed shows their values, and the rest stays as typed (#576)
+  async function reload() {
+    setReloading(true);
+    const latest = await readLatest().finally(() => setReloading(false));
+    if (!latest) return false;
+    if (latest.name !== loaded.name) setName(latest.name);
+    if (latest.description !== loaded.description) setDescription(latest.description ?? '');
+    if (latest.currency !== loaded.currency) setCurrency(latest.currency);
+    setLoaded({ name: latest.name, description: latest.description, currency: latest.currency });
+    updateGroup.reset();
+    setReloaded(true);
+    return true;
+  }
+
   function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!name.trim()) return;
+    setReloaded(false);
     updateGroup.mutate({
       groupId,
       name: name.trim(),
@@ -119,9 +148,15 @@ function GroupDetailsForm({
               ))}
             </select>
             {updateGroup.error && <p className="text-xs text-destructive">{updateGroup.error.message}</p>}
+            {updateGroup.error?.data?.messageKey === 'groupChangedElsewhere' && <ReloadLatest onReload={reload} />}
+            {reloaded && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {tCommon('actions.latestLoaded')}
+              </p>
+            )}
           </div>
           {!readOnly && (
-            <Button type="submit" disabled={updateGroup.isPending}>
+            <Button type="submit" disabled={reloading || updateGroup.isPending}>
               {updateGroup.isPending ? t('settings.saving') : t('settings.saveChanges')}
             </Button>
           )}
@@ -225,12 +260,16 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
     addPlaceholder.mutate({ groupId, name: placeholderName.trim() });
   }
 
+  // The read has to finish after this page opened, so the details form doesn't start from the copy an
+  // earlier page loaded (#413). Once the page is open, a later read that fails leaves it, and what's
+  // typed in it, alone.
+  const reads = formReads([group]);
+  const [opened, setOpened] = useState(false);
+  if (reads === 'ready' && !opened) setOpened(true);
+  if (!opened && reads === 'failed') return <LoadError error={group.error} onRetry={() => void group.refetch()} />;
   // The controls below depend on the caller's role, so wait for it rather than flash the wrong ones
-  // Also wait for a read that finishes after this page opened, so the details form doesn't start from
-  // the copy an earlier page loaded. If that read fails, the cached copy fills the form, and the
-  // server still refuses a save made from out-of-date details (#413)
-  if (group.isLoading || !group.isFetchedAfterMount || profile.isLoading) return <LoadingSpinner />;
-  if (!group.data) return <p className="text-destructive">{t('settings.notFound')}</p>;
+  if ((!opened && reads !== 'missing') || profile.isLoading) return <LoadingSpinner />;
+  if (!opened || !group.data) return <p className="text-destructive">{t('settings.notFound')}</p>;
 
   const placeholders = group.data.members
     .filter((m) => m.user.isPlaceholder)
@@ -297,6 +336,10 @@ export default function GroupSettingsPage({ params }: { params: Promise<{ groupI
         initialDescription={group.data.description}
         initialCurrency={group.data.currency}
         readOnly={!isOwnerOrAdmin}
+        readLatest={async () => {
+          const latest = await group.refetch();
+          return latest.isSuccess ? latest.data : null;
+        }}
       />
 
       {myRole === 'OWNER' && (
