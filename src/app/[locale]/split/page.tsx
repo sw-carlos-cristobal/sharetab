@@ -608,7 +608,16 @@ export default function GuestSplitPage() {
       {step === 'people' && (
         <div className="space-y-6">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" aria-label={tc('actions.back')} onClick={() => setStep('upload')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={tc('actions.back')}
+              onClick={() => {
+                // A failed rescan's reason is about the receipt being left behind
+                setErrorMessage('');
+                setStep('upload');
+              }}
+            >
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <h2 className="text-xl font-bold" data-testid="guest-people-step">
