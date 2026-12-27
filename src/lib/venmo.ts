@@ -1,5 +1,6 @@
+/** A handle without spaces around it or any "@" in front, so normalizing it again changes nothing */
 export function normalizeVenmoHandle(handle: string): string {
-  return handle.trim().replace(/^@/, '').trim();
+  return handle.trim().replace(/^[@\s]+/, '');
 }
 
 export function isValidVenmoHandle(handle: string): boolean {

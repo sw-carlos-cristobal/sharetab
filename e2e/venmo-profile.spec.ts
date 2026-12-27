@@ -38,6 +38,28 @@ test.describe('Venmo profile integration', () => {
     await page.getByTestId('save-profile-btn').click();
   });
 
+  // #407
+  test('a Venmo username that cannot be paid is refused, and the form says so', async ({ page }) => {
+    await login(page, users.alice.email, users.alice.password);
+    await page.goto('/en/settings');
+    const venmoInput = page.getByTestId('venmo-username-input');
+    await venmoInput.fill('alice johnson');
+    await page.getByTestId('save-profile-btn').click();
+    await expect(page.getByText("That isn't a valid Venmo username.")).toBeVisible();
+    await expect(page.getByText('Profile updated!')).toHaveCount(0);
+
+    // With the @ Venmo shows in front of it, it's saved without
+    await venmoInput.fill('@alice-johnson');
+    await page.getByTestId('save-profile-btn').click();
+    await expect(page.getByText('Profile updated!')).toBeVisible();
+    await page.reload();
+    await expect(venmoInput).toHaveValue('alice-johnson');
+
+    await venmoInput.fill('');
+    await page.getByTestId('save-profile-btn').click();
+    await expect(page.getByText('Profile updated!')).toBeVisible();
+  });
+
   test('API: getProfile returns venmoUsername', async () => {
     const ctx = await authedContext(users.alice.email, users.alice.password);
 
