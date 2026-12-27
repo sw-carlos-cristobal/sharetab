@@ -254,6 +254,33 @@ describe('names are trimmed', () => {
     await api.updateProfile({ name: '  Ada  ' });
     expect(mockDb.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: { name: 'Ada' } }));
   });
+
+  // #407: these saved, and then the group page left out Pay via Venmo without saying why
+  test.each(['@', 'ada lovelace', '@ada lovelace', ' @ '])(
+    'updateProfile refuses the Venmo username %j',
+    async (venmoUsername) => {
+      mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null });
+      const api = await caller({ user: { id: 'u1' } });
+      await expect(api.updateProfile({ venmoUsername })).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        messageKey: 'invalidVenmoUsername',
+      });
+      expect(mockDb.user.update).not.toHaveBeenCalled();
+    },
+  );
+
+  test.each([
+    ['ada-lovelace', 'ada-lovelace'],
+    [' @ada-lovelace ', 'ada-lovelace'],
+    ['   ', null],
+    [null, null],
+  ])('updateProfile stores the Venmo username %j as %j', async (venmoUsername, stored) => {
+    mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null });
+    mockDb.user.update.mockResolvedValue({ id: 'u1', venmoUsername: stored });
+    const api = await caller({ user: { id: 'u1' } });
+    await api.updateProfile({ venmoUsername });
+    expect(mockDb.user.update).toHaveBeenCalledWith(expect.objectContaining({ data: { venmoUsername: stored } }));
+  });
 });
 
 describe('password login enabled', () => {
