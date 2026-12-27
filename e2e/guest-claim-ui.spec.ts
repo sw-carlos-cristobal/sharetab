@@ -15,6 +15,31 @@ test.describe('Guest Split UI Flow', () => {
     // The gallery file input should exist (hidden inside the label)
     await expect(page.getByTestId('guest-file-input')).toBeAttached();
   });
+
+  // #415: both options were labels around a display:none input, which Tab skips
+  test('both upload options can be reached and opened with the keyboard', async ({ page }) => {
+    // One listener for the whole test: Playwright catches the file picker only while someone listens
+    let opened = 0;
+    page.on('filechooser', () => opened++);
+    await page.goto('/en/split');
+    const snap = page.getByTestId('guest-snap-upload');
+    await expect(snap).toBeVisible();
+
+    for (const option of [snap, page.getByTestId('guest-gallery-upload')]) {
+      const input = option.locator('input[type="file"]');
+      for (let i = 0; i < 15 && !(await input.evaluate((el) => el === document.activeElement)); i++) {
+        await page.keyboard.press('Tab');
+      }
+      await expect(input).toBeFocused();
+      // The input itself can't be seen, so the option has to show the focus
+      await expect(option).not.toHaveCSS('box-shadow', 'none');
+      for (const key of ['Enter', 'Space']) {
+        const before = opened;
+        await page.keyboard.press(key);
+        await expect.poll(() => opened, `${key} opens the file picker`).toBe(before + 1);
+      }
+    }
+  });
 });
 
 test.describe('Guest Split — Share Result Page', () => {
