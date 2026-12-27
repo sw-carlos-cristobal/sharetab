@@ -61,6 +61,19 @@ describe('getAIProvider', () => {
     expect(provider.constructor.name).toBe('OllamaProvider');
   });
 
+  // #418: the Unraid template passes a cleared field as an empty string
+  test.each(['', '  '])('uses the default models and Ollama address when they are set to %j', async (blank) => {
+    Object.assign(process.env, {
+      OPENAI_API_KEY: 'test-key',
+      OPENAI_MODEL: blank,
+      OLLAMA_BASE_URL: blank,
+      OLLAMA_MODEL: blank,
+    });
+    const { createProviderByName } = await import('./registry');
+    expect(await createProviderByName('openai')).toMatchObject({ model: 'gpt-4o' });
+    expect(await createProviderByName('ollama')).toMatchObject({ baseUrl: 'http://localhost:11434', model: 'llava' });
+  });
+
   test('silently ignores ocr in priority list', async () => {
     process.env.AI_PROVIDER_PRIORITY = 'openai-codex,ocr';
     const { getAIProvider } = await import('./registry');

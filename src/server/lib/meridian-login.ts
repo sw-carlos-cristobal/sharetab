@@ -1,12 +1,13 @@
 import { randomBytes, createHash } from 'crypto';
 import { readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { join } from 'path';
+import { envString } from './env';
 import { logger } from './logger';
 import { describeTokenError, MALFORMED_TOKEN_RESPONSE, readTokenBody } from './oauth-token-response';
 
 // ─── Constants ───────────────────────────────────────────
 
-const CLIENT_ID = process.env.MERIDIAN_CLIENT_ID ?? '9d1c250a-e61b-44d9-88ed-5944d1962f5e';
+const CLIENT_ID = envString('MERIDIAN_CLIENT_ID', '9d1c250a-e61b-44d9-88ed-5944d1962f5e');
 const TOKEN_ENDPOINT = 'https://platform.claude.com/v1/oauth/token';
 const AUTHORIZE_ENDPOINT = 'https://claude.com/cai/oauth/authorize';
 const REDIRECT_URI = 'https://platform.claude.com/oauth/code/callback';
@@ -79,7 +80,7 @@ async function readTokenResponse(res: Response): Promise<TokenResponse> {
 // ─── Credential path ────────────────────────────────────
 
 function getCredentialPath(): string {
-  const claudeHome = process.env.CLAUDE_DIR ?? join(process.env.HOME ?? '/home/nextjs', '.claude');
+  const claudeHome = envString('CLAUDE_DIR', join(envString('HOME', '/home/nextjs'), '.claude'));
   return join(claudeHome, '.credentials.json');
 }
 

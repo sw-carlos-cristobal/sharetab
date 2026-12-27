@@ -1,3 +1,4 @@
+import { envString } from '@/server/lib/env';
 import type { AIProvider } from './provider';
 
 const USER_SELECTABLE_PROVIDERS = ['openai', 'openai-codex', 'claude', 'meridian', 'ollama'] as const;
@@ -54,7 +55,7 @@ async function createProvider(name: AIProviderName): Promise<AIProvider> {
         throw new Error('OpenAI provider requires OPENAI_API_KEY');
       }
       const { OpenAIProvider } = await import('./providers/openai');
-      return new OpenAIProvider(process.env.OPENAI_API_KEY, process.env.OPENAI_MODEL);
+      return new OpenAIProvider(process.env.OPENAI_API_KEY, envString('OPENAI_MODEL', 'gpt-4o'));
     }
     case 'openai-codex': {
       const { OpenAICodexProvider } = await import('./providers/openai-codex');
@@ -74,8 +75,8 @@ async function createProvider(name: AIProviderName): Promise<AIProvider> {
     case 'ollama': {
       const { OllamaProvider } = await import('./providers/ollama');
       return new OllamaProvider(
-        process.env.OLLAMA_BASE_URL ?? 'http://localhost:11434',
-        process.env.OLLAMA_MODEL ?? 'llava',
+        envString('OLLAMA_BASE_URL', 'http://localhost:11434'),
+        envString('OLLAMA_MODEL', 'llava'),
       );
     }
     case 'mock': {

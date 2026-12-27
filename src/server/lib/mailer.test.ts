@@ -16,6 +16,9 @@ describe('smtpOptions', () => {
     vi.stubEnv('EMAIL_SERVER_HOST', 'smtp.example.com');
     vi.stubEnv('EMAIL_SERVER_PORT', undefined);
     expect(smtpOptions()).toMatchObject({ host: 'smtp.example.com', port: 587, secure: false });
+    // Blank, as the Unraid template passes a cleared field (#418)
+    vi.stubEnv('EMAIL_SERVER_PORT', '');
+    expect(smtpOptions()).toMatchObject({ port: 587, secure: false });
     vi.stubEnv('EMAIL_SERVER_PORT', '465');
     expect(smtpOptions()).toMatchObject({ port: 465, secure: true });
     vi.stubEnv('EMAIL_SERVER_PORT', '2525');

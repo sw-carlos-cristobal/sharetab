@@ -1,3 +1,5 @@
+import { envString } from './env';
+
 type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 
 const LEVEL_ORDER: Record<LogLevel, number> = {
@@ -7,8 +9,15 @@ const LEVEL_ORDER: Record<LogLevel, number> = {
   error: 3,
 };
 
-const MIN_LEVEL: LogLevel =
-  (process.env.LOG_LEVEL as LogLevel) ?? (process.env.NODE_ENV === 'production' ? 'info' : 'debug');
+const DEFAULT_LEVEL: LogLevel = process.env.NODE_ENV === 'production' ? 'info' : 'debug';
+const REQUESTED_LEVEL = envString('LOG_LEVEL', DEFAULT_LEVEL).toLowerCase();
+
+function isLogLevel(value: string): value is LogLevel {
+  return Object.hasOwn(LEVEL_ORDER, value);
+}
+
+// A level that isn't one of ours would compare as NaN and log nothing, errors included (#418)
+const MIN_LEVEL: LogLevel = isLogLevel(REQUESTED_LEVEL) ? REQUESTED_LEVEL : DEFAULT_LEVEL;
 
 function shouldLog(level: LogLevel): boolean {
   return LEVEL_ORDER[level] >= LEVEL_ORDER[MIN_LEVEL];
@@ -112,3 +121,9 @@ export const logger = {
   warn: (msg: string, data?: Record<string, unknown>) => log('warn', msg, data),
   error: (msg: string, data?: Record<string, unknown>) => log('error', msg, data),
 };
+
+/** Says so when LOG_LEVEL isn't a level and the default is used. Called once, at startup. */
+export function warnAboutUnknownLogLevel(): void {
+  if (isLogLevel(REQUESTED_LEVEL)) return;
+  logger.warn('log_level.unknown', { value: REQUESTED_LEVEL, using: MIN_LEVEL, levels: Object.keys(LEVEL_ORDER) });
+}

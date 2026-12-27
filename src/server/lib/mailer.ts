@@ -6,11 +6,12 @@
 
 import nodemailer from 'nodemailer';
 import type { SMTPTransportOptions } from 'nodemailer';
+import { envString } from './env';
 import { logger } from './logger';
 
 // Whether email is set up at all is `parseAuthConfig(...).magicLink` (EMAIL_SERVER_HOST set)
 export function smtpOptions() {
-  const port = parseInt(process.env.EMAIL_SERVER_PORT ?? '587');
+  const port = parseInt(envString('EMAIL_SERVER_PORT', '587'));
   return {
     host: process.env.EMAIL_SERVER_HOST,
     port,
@@ -29,8 +30,7 @@ export function createMailTransport() {
 }
 
 export function mailFrom(): string {
-  // || not ??: docker-compose and the Unraid template pass EMAIL_FROM empty when it isn't set
-  return process.env.EMAIL_FROM || 'ShareTab <noreply@sharetab.local>';
+  return envString('EMAIL_FROM', 'ShareTab <noreply@sharetab.local>');
 }
 
 /**
