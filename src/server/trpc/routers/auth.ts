@@ -26,6 +26,7 @@ import {
 import { describeMailError } from '../../lib/mailer';
 import { Prisma } from '@/generated/prisma/client';
 import { MAX_PASSWORD_BYTES, passwordTooLong } from '@/lib/password-length';
+import { isValidVenmoHandle, normalizeVenmoHandle } from '@/lib/venmo';
 
 // Per client address, across email addresses (the per-account limit on emails is in
 // password-reset.ts). Configurable like the other per-IP limits, for test runs that share one IP
@@ -320,9 +321,17 @@ export const authRouter = createTRPCRouter({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const venmoUsername = input.venmoUsername?.trim() || null;
+      // The group page offers Pay via Venmo only for a valid one, so don't save one it would
+      // silently leave out (#407)
+      if (venmoUsername && !isValidVenmoHandle(venmoUsername)) {
+        throw new AppError('BAD_REQUEST', 'invalidVenmoUsername');
+      }
       const data = {
         ...stripUndefined(input),
-        ...(input.venmoUsername !== undefined ? { venmoUsername: input.venmoUsername?.trim() || null } : {}),
+        ...(input.venmoUsername !== undefined
+          ? { venmoUsername: venmoUsername && normalizeVenmoHandle(venmoUsername) }
+          : {}),
       };
       const user = await ctx.db.user.update({
         where: { id: ctx.user.id },

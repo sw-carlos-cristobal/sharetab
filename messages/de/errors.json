@@ -25,6 +25,7 @@
   "resetLinkInvalid": "Dieser Link zum Zurücksetzen des Passworts ist ungültig, abgelaufen, wurde bereits verwendet oder durch einen neueren ersetzt. Fordern Sie einen neuen an.",
   "passwordResetNotAllowed": "Dieses Konto ist gesperrt oder kein echtes Konto, daher kann sein Passwort nicht zurückgesetzt werden.",
   "passwordTooLong": "Verwenden Sie ein kürzeres Passwort: höchstens {max} Byte.",
+  "invalidVenmoUsername": "Das ist kein gültiger Venmo-Benutzername.",
   "userNotFound": "Benutzer nicht gefunden",
   "groupNotFound": "Gruppe nicht gefunden",
   "memberNotFound": "Mitglied nicht gefunden",

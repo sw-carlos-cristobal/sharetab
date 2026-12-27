@@ -25,6 +25,7 @@
   "resetLinkInvalid": "このパスワード再設定リンクは無効か、期限切れか、すでに使用されたか、より新しいリンクに置き換えられています。新しいリンクをリクエストしてください。",
   "passwordResetNotAllowed": "このアカウントは停止中か実際のアカウントではないため、パスワードを再設定できません。",
   "passwordTooLong": "パスワードを短くしてください。最大{max}バイトまでです。",
+  "invalidVenmoUsername": "有効なVenmoユーザー名ではありません。",
   "userNotFound": "ユーザーが見つかりません",
   "groupNotFound": "グループが見つかりません",
   "memberNotFound": "メンバーが見つかりません",
