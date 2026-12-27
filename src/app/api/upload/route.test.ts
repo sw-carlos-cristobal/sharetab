@@ -121,6 +121,28 @@ describe('POST /api/upload?guest=true', () => {
   });
 });
 
+// #403: the type the browser claimed (from the file's name) was saved, and an AI provider that
+// checks the type against the image refused to scan it
+describe('POST /api/upload file type', () => {
+  test('stores a PNG named .jpg as the PNG it is', async () => {
+    guestUploadsSetting(null);
+    const { POST } = await import('./route');
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
+
+    const res = await POST(uploadRequest('203.0.113.50', {}, new File([png], 'receipt.jpg', { type: 'image/jpeg' })));
+
+    expect(res.status).toBe(200);
+    expect(mockDb.receipt.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        mimeType: 'image/png',
+        imagePath: expect.stringMatching(/^receipts\/[\w-]+\.png$/) as unknown,
+        originalName: 'receipt.jpg',
+      }) as unknown,
+    });
+    expect(writeFile).toHaveBeenCalledWith(expect.stringMatching(/\.png$/), expect.anything());
+  });
+});
+
 describe('POST /api/upload body size', () => {
   const tooLarge = en.fileTooLarge.replace('{max}', '1');
 

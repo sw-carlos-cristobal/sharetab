@@ -6,6 +6,7 @@ import { TRPCClientError } from '@trpc/client';
 import { Link, useRouter } from '@/i18n/navigation';
 import { trpc } from '@/lib/trpc';
 import { localeHeaders } from '@/lib/locale-header';
+import { isOverUploadLimit } from '@/lib/upload-size';
 import { amountInputStep, currencyStep, formatCents, centsToDecimal, editedAmount, parseToCents } from '@/lib/money';
 import { billTotals, calculateSplitTotals } from '@/lib/split-calculator';
 import { canStoreClaimIdentity, setStoredClaimIdentity } from '@/lib/guest-session';
@@ -154,9 +155,19 @@ export default function GuestSplitPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Otherwise choosing the same file again, made smaller after a refusal, wouldn't be a change
+    e.target.value = '';
 
     setUploading(true);
     setErrorMessage('');
+
+    // Wait for the limit when it hasn't loaded yet; if it can't be had, the server still checks
+    const maxSizeMb = (uploadStatus.data ?? (await uploadStatus.refetch()).data)?.maxSizeMb;
+    if (isOverUploadLimit(file, maxSizeMb)) {
+      setUploading(false);
+      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
+      return;
+    }
 
     try {
       const formData = new FormData();
@@ -601,7 +612,16 @@ export default function GuestSplitPage() {
       {step === 'people' && (
         <div className="space-y-6">
           <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" aria-label={tc('actions.back')} onClick={() => setStep('upload')}>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={tc('actions.back')}
+              onClick={() => {
+                // A failed rescan's reason is about the receipt being left behind
+                setErrorMessage('');
+                setStep('upload');
+              }}
+            >
               <ArrowLeft className="h-4 w-4" />
             </Button>
             <h2 className="text-xl font-bold" data-testid="guest-people-step">

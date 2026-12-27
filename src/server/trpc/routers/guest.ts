@@ -30,6 +30,7 @@ import { normalizeGuestName } from '@/lib/guest-session';
 import { MAX_GROUP_SIZE, MIN_GROUP_SIZE } from '@/lib/group-size';
 import { DEFAULT_CURRENCY } from '@/lib/currencies';
 import { canUseGuestUploads } from '../../lib/guest-uploads';
+import { maxUploadSizeMb } from '../../lib/upload-limit';
 import { checkJoinRateLimit } from '../../lib/guest-join-limit';
 import {
   assignPersonIds,
@@ -305,7 +306,10 @@ export const guestRouter = createTRPCRouter({
     }),
 
   getUploadStatus: publicProcedure.query(async ({ ctx }) => {
-    return { allowed: await canUseGuestUploads(ctx.db, () => ctx.session?.user?.id) };
+    return {
+      allowed: await canUseGuestUploads(ctx.db, () => ctx.session?.user?.id),
+      maxSizeMb: maxUploadSizeMb(),
+    };
   }),
 
   processReceipt: publicProcedure

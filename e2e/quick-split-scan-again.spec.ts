@@ -84,27 +84,41 @@ test('a failed rescan says why on the step it returns to, until the next try', a
   // would spend this address's own hourly scans, which other tests need.
   const message = 'Too many processing attempts. Please try again later.';
   const scans = '**/api/trpc/guest.processReceipt**';
-  await page.route(scans, (route) =>
-    route.fulfill({
-      status: 429,
-      contentType: 'application/json',
-      body: JSON.stringify([
-        { error: { json: { message, code: -32029, data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 } } } },
-      ]),
-    }),
-  );
+  const refuseScans = () =>
+    page.route(scans, (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { error: { json: { message, code: -32029, data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 } } } },
+        ]),
+      }),
+    );
   const rescan = async () => {
     await page.getByRole('button', { name: 'Rescan with corrections' }).click();
     await page.getByPlaceholder(/The total should be/).fill('There is one more item at $1.00');
     await page.getByRole('button', { name: 'Rescan', exact: true }).click();
   };
+  await refuseScans();
   await rescan();
   await expect(page.getByTestId('guest-people-step')).toBeVisible();
   await expect(page.getByText(message)).toBeVisible();
 
   await page.unroute(scans);
+  // Wait for the answer, not the spinner, which a quick scan can finish before it's looked for
+  const scanned = page.waitForResponse((res) => res.url().includes('guest.processReceipt') && res.ok(), {
+    timeout: 150_000,
+  });
   await rescan();
-  await expect(page.getByTestId('guest-processing')).toBeVisible();
-  await expect(page.getByTestId('guest-people-step')).toBeVisible({ timeout: 150_000 });
+  await scanned;
+  await expect(page.getByTestId('guest-people-step')).toBeVisible();
+  await expect(page.getByText(message)).toHaveCount(0);
+
+  // It's about this receipt, so it doesn't follow the guest back to the upload step
+  await refuseScans();
+  await rescan();
+  await expect(page.getByText(message)).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByTestId('guest-gallery-upload')).toBeVisible();
   await expect(page.getByText(message)).toHaveCount(0);
 });

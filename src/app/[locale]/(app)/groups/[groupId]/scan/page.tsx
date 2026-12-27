@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { trpc } from '@/lib/trpc';
 import { localeHeaders } from '@/lib/locale-header';
+import { isOverUploadLimit } from '@/lib/upload-size';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -64,6 +65,7 @@ function ScanReceiptContent({ params }: { params: Promise<{ groupId: string }> }
     return () => clearInterval(interval);
   }, [step]);
 
+  const uploadStatus = trpc.guest.getUploadStatus.useQuery();
   const processReceipt = trpc.receipts.processReceipt.useMutation({
     onSuccess: () => setStep('assign'),
     onError: (err) => {
@@ -135,6 +137,17 @@ function ScanReceiptContent({ params }: { params: Promise<{ groupId: string }> }
 
     setUploading(true);
     setErrorMessage('');
+    // The error step offers to scan this receipt again, which mustn't be an earlier upload's
+    setReceiptId(null);
+
+    // Wait for the limit when it hasn't loaded yet; if it can't be had, the server still checks
+    const maxSizeMb = (uploadStatus.data ?? (await uploadStatus.refetch()).data)?.maxSizeMb;
+    if (isOverUploadLimit(file, maxSizeMb)) {
+      setUploading(false);
+      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
+      setStep('error');
+      return;
+    }
 
     try {
       const formData = new FormData();
