@@ -7,6 +7,7 @@ import { logger } from '@/server/lib/logger';
 import { writeFile, mkdir } from 'fs/promises';
 import { join } from 'path';
 import { getUploadDir } from '@/server/lib/upload-dir';
+import { maxUploadSizeMb } from '@/server/lib/upload-limit';
 import { getClientIp } from '@/server/lib/client-ip';
 import { canUseGuestUploads } from '@/server/lib/guest-uploads';
 import { readBodyUpTo } from '@/server/lib/request-body';
@@ -15,10 +16,7 @@ import { newShareToken } from '@/server/lib/share-token';
 import { randomUUID } from 'crypto';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic'];
-// Fall back to 10MB when the env var is unset or non-numeric — a NaN limit
-// would make every size comparison false and disable the check entirely.
-const parsedMaxMb = parseInt(process.env.MAX_UPLOAD_SIZE_MB ?? '10', 10);
-const MAX_SIZE_MB = parsedMaxMb > 0 ? parsedMaxMb : 10;
+const MAX_SIZE_MB = maxUploadSizeMb();
 const MAX_SIZE = MAX_SIZE_MB * 1024 * 1024;
 // The form around the file: a few hundred bytes of boundaries and headers
 const FORM_OVERHEAD = 64 * 1024;
@@ -207,10 +205,6 @@ export async function POST(req: NextRequest) {
     'image/webp': 'webp',
     'image/heic': 'heic',
   };
-  const ext = MIME_TO_EXT[file.type] ?? 'jpg';
-  const filename = `${randomUUID()}.${ext}`;
-  const filepath = join(receiptsDir, filename);
-
   const buffer = Buffer.from(await file.arrayBuffer());
 
   // Validate magic bytes to prevent client MIME type spoofing
@@ -218,6 +212,10 @@ export async function POST(req: NextRequest) {
   if (!detectedMime || !ALLOWED_TYPES.includes(detectedMime)) {
     return errorResponse(req, 400, 'fileContentMismatch');
   }
+  // Store the type the bytes have, not the one the browser claimed from the file's name: an AI
+  // provider that checks the declared type refuses a PNG sent as a JPEG (#403)
+  const filename = `${randomUUID()}.${MIME_TO_EXT[detectedMime] ?? 'jpg'}`;
+  const filepath = join(receiptsDir, filename);
 
   // All validation passed — now consume the guest budget (per-IP, then global), or the account's
   if (guestIp !== null && !consumeGuestUploadBudget(guestIp)) {
@@ -239,7 +237,7 @@ export async function POST(req: NextRequest) {
         ...(isGuest ? { id: newShareToken() } : {}),
         imagePath: `receipts/${filename}`,
         originalName: file.name,
-        mimeType: file.type,
+        mimeType: detectedMime,
         fileSize: file.size,
         status: 'PENDING',
         uploadedById: userId ?? null,
@@ -264,7 +262,7 @@ export async function POST(req: NextRequest) {
   logger.info('upload.receipt', {
     receiptId: receipt.id,
     userId: userId ?? 'guest',
-    mimeType: file.type,
+    mimeType: detectedMime,
     fileSize: file.size,
     isGuest,
   });

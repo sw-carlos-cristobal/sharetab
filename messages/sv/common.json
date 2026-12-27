@@ -68,5 +68,8 @@
     "msg22": "Running advanced algorithms on your guacamole surcharge...",
     "msg23": "Consulting the ancient art of receipt-reading...",
     "msg24": "Translating smudged ink into cold hard numbers..."
+  },
+  "upload": {
+    "fileTooLarge": "Filen är för stor. Max: {max} MB"
   }
 }
