@@ -1,6 +1,7 @@
 import { describe, test, expect } from 'vitest';
 import {
   formatCents,
+  formatRate,
   parseToCents,
   centsToDecimal,
   allocateProportionally,
@@ -97,6 +98,28 @@ describe('formatCents', () => {
     // Korean
     const ko = formatCents(123456, 'KRW', 'ko');
     expect(ko).toContain('1,235');
+  });
+});
+
+// #374: four fixed decimals showed 1 IDR as 0.0000 EUR
+describe('formatRate', () => {
+  test.each([
+    [0.0000437, '0.0000437'],
+    [0.000055, '0.000055'],
+    [0.92134567, '0.921346'],
+    [1.25, '1.25'],
+    [1, '1'],
+    [150.3271, '150.327'],
+    [24200, '24,200'],
+  ])('shows %d as %s, to six significant digits', (rate, shown) => {
+    expect(formatRate(rate)).toBe(shown);
+  });
+
+  test("uses the page language's separators", () => {
+    expect(formatRate(0.9213, 'de')).toBe('0,9213');
+    expect(formatRate(0.0000437, 'fr')).toBe('0,0000437');
+    expect(formatRate(24200, 'de')).toBe('24.200');
+    expect(formatRate(0.9213, 'ja')).toBe('0.9213');
   });
 });
 

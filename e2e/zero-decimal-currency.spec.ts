@@ -20,6 +20,40 @@ async function yenGroup(name: string) {
   return group;
 }
 
+// #374: the rate was shown with four decimals, so this one read "0.0000"
+test("an expense's exchange rate shows its digits however small it is, in the page's format", async ({ page }) => {
+  const { owner, groupId, memberIds, dispose } = await createTestGroup(
+    users.alice.email,
+    users.alice.password,
+    [],
+    'Small Rate',
+  );
+  try {
+    const aliceId = memberIds[users.alice.email]!;
+    expect((await trpcMutation(owner, 'groups.update', { groupId, currency: 'GBP' })).ok()).toBe(true);
+    const created = await trpcMutation(owner, 'expenses.create', {
+      groupId,
+      title: 'Nasi goreng',
+      amount: 50_000_00,
+      currency: 'IDR',
+      exchangeRate: 0.0000437,
+      paidById: aliceId,
+      splitMode: 'EQUAL',
+      shares: [{ userId: aliceId, amount: 50_000_00 }],
+    });
+    expect(created.ok(), await created.text()).toBe(true);
+    const expenseId = (await created.json()).result.data.json.id as string;
+
+    await login(page, users.alice.email, users.alice.password);
+    await page.goto(`/en/groups/${groupId}/expenses/${expenseId}`);
+    await expect(page.getByText('Rate: 1 IDR = 0.0000437 GBP')).toBeVisible();
+    await page.goto(`/de/groups/${groupId}/expenses/${expenseId}`);
+    await expect(page.getByText('Kurs: 1 IDR = 0,0000437 GBP')).toBeVisible();
+  } finally {
+    await dispose();
+  }
+});
+
 test.describe('A currency with no decimals (#335)', () => {
   test('¥1,000 three ways is ¥334, ¥333 and ¥333, ¥1,000.50 is refused, and a debt settles in whole yen', async ({
     page,

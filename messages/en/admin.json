@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridian Logout",
     "actionNotifyPrefChanged": "Notify Pref Changed",
     "filesDeleted": "{count, plural, one {# file} other {# files}}",
+    "receiptsDeleted": "{count, plural, one {# receipt} other {# receipts}}",
+    "splitsDeleted": "{count, plural, one {# split} other {# splits}}",
     "actionAIProviderTest": "AI Provider Test",
     "actionGuestUploadsChanged": "Guest Uploads Changed",
     "actionExportCreated": "Data Export"

@@ -4,7 +4,7 @@ import { use, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { trpc } from '@/lib/trpc';
-import { formatCents } from '@/lib/money';
+import { formatCents, formatRate } from '@/lib/money';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -113,7 +113,7 @@ export default function ExpenseDetailPage({ params }: { params: Promise<{ groupI
           {isCurrencyConverted && (
             <p className="text-xs text-muted-foreground">
               {t('detail.exchangeRate', {
-                rate: e.exchangeRate?.toFixed(4) ?? '1.0000',
+                rate: formatRate(e.exchangeRate, locale),
                 from: e.currency,
                 to: groupCurrency,
               })}

@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Cierre de sesión Meridian",
     "actionNotifyPrefChanged": "Preferencia de notificación cambiada",
     "filesDeleted": "{count, plural, one {# archivo} other {# archivos}}",
+    "receiptsDeleted": "{count, plural, one {# recibo} other {# recibos}}",
+    "splitsDeleted": "{count, plural, one {# división} other {# divisiones}}",
     "actionAIProviderTest": "Prueba de proveedor IA",
     "actionGuestUploadsChanged": "Subida de invitados cambiada",
     "actionExportCreated": "Exportación de datos"

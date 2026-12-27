@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridianログアウト",
     "actionNotifyPrefChanged": "通知設定変更",
     "filesDeleted": "{count}ファイル",
+    "receiptsDeleted": "レシート{count}件",
+    "splitsDeleted": "割り勘{count}件",
     "actionAIProviderTest": "AIプロバイダーテスト",
     "actionGuestUploadsChanged": "ゲストアップロード変更",
     "actionExportCreated": "データエクスポート"

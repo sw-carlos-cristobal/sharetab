@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridian 로그아웃",
     "actionNotifyPrefChanged": "알림 설정 변경",
     "filesDeleted": "{count}개 파일",
+    "receiptsDeleted": "{count}개 영수증",
+    "splitsDeleted": "{count}개 정산",
     "actionAIProviderTest": "AI 제공업체 테스트",
     "actionGuestUploadsChanged": "게스트 업로드 변경",
     "actionExportCreated": "데이터 내보내기"

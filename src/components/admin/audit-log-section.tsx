@@ -8,6 +8,12 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Loader2, ScrollText } from 'lucide-react';
 
+// What an entry's `deletedCount` counts: files, unless the action says otherwise (#446)
+const DELETED_COUNT_KEYS: Partial<Record<string, 'audit.receiptsDeleted' | 'audit.splitsDeleted'>> = {
+  UNUSED_RECEIPTS_CLEANED: 'audit.receiptsDeleted',
+  EXPIRED_SPLITS_CLEANED: 'audit.splitsDeleted',
+};
+
 export function AuditLogSection() {
   const t = useTranslations('admin');
   const locale = useLocale();
@@ -90,7 +96,7 @@ export function AuditLogSection() {
     },
   };
 
-  function formatMetadata(metadata: Record<string, unknown> | null): string {
+  function formatMetadata(action: string, metadata: Record<string, unknown> | null): string {
     if (!metadata) return '---';
     const parts: string[] = [];
     if (metadata.email) parts.push(`${metadata.email}`);
@@ -103,7 +109,7 @@ export function AuditLogSection() {
       parts.push(metadata.message ? `"${String(metadata.message).slice(0, 50)}"` : '(cleared)');
     }
     if (metadata.deletedCount !== undefined) {
-      parts.push(t('audit.filesDeleted', { count: metadata.deletedCount as number }));
+      parts.push(t(DELETED_COUNT_KEYS[action] ?? 'audit.filesDeleted', { count: metadata.deletedCount as number }));
     }
     if (metadata.to) parts.push(`to: ${metadata.to}`);
     if (metadata.provider) parts.push(`${metadata.provider}`);
@@ -153,7 +159,9 @@ export function AuditLogSection() {
                             </Badge>
                           </td>
                           <td className="px-4 py-3 text-muted-foreground">{entry.adminName}</td>
-                          <td className="px-4 py-3 text-muted-foreground">{formatMetadata(entry.metadata)}</td>
+                          <td className="px-4 py-3 text-muted-foreground">
+                            {formatMetadata(entry.action, entry.metadata)}
+                          </td>
                           <td className="px-4 py-3 text-muted-foreground">
                             {new Date(entry.createdAt).toLocaleString(locale)}
                           </td>
