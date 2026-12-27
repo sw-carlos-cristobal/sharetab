@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Link, useRouter } from '@/i18n/navigation';
 import { trpc } from '@/lib/trpc';
 import { localeHeaders } from '@/lib/locale-header';
+import { isOverUploadLimit } from '@/lib/upload-size';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -64,6 +65,7 @@ function ScanReceiptContent({ params }: { params: Promise<{ groupId: string }> }
     return () => clearInterval(interval);
   }, [step]);
 
+  const uploadStatus = trpc.guest.getUploadStatus.useQuery();
   const processReceipt = trpc.receipts.processReceipt.useMutation({
     onSuccess: () => setStep('assign'),
     onError: (err) => {
@@ -132,6 +134,13 @@ function ScanReceiptContent({ params }: { params: Promise<{ groupId: string }> }
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const maxSizeMb = uploadStatus.data?.maxSizeMb;
+    if (isOverUploadLimit(file, maxSizeMb)) {
+      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
+      setStep('error');
+      return;
+    }
 
     setUploading(true);
     setErrorMessage('');

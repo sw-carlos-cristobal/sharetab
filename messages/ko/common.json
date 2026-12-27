@@ -68,5 +68,8 @@
     "msg22": "Running advanced algorithms on your guacamole surcharge...",
     "msg23": "Consulting the ancient art of receipt-reading...",
     "msg24": "Translating smudged ink into cold hard numbers..."
+  },
+  "upload": {
+    "fileTooLarge": "파일이 너무 큽니다. 최대: {max}MB"
   }
 }

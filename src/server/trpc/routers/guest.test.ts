@@ -89,23 +89,34 @@ describe('AI provider setup (#280)', () => {
 describe('guest.getUploadStatus', () => {
   test('allows anonymous uploads by default', async () => {
     guestUploadsSetting(null);
-    expect(await (await caller()).getUploadStatus()).toEqual({ allowed: true });
+    expect(await (await caller()).getUploadStatus()).toEqual({ allowed: true, maxSizeMb: 10 });
   });
 
   test('refuses anonymous uploads when an admin disabled them', async () => {
     guestUploadsSetting('false');
-    expect(await (await caller()).getUploadStatus()).toEqual({ allowed: false });
+    expect(await (await caller()).getUploadStatus()).toEqual({ allowed: false, maxSizeMb: 10 });
   });
 
   test('still allows signed-in users when guest uploads are disabled', async () => {
     guestUploadsSetting('false');
-    expect(await (await caller(signedIn)).getUploadStatus()).toEqual({ allowed: true });
+    expect(await (await caller(signedIn)).getUploadStatus()).toEqual({ allowed: true, maxSizeMb: 10 });
   });
 
   test('refuses suspended users when guest uploads are disabled', async () => {
     guestUploadsSetting('false');
     mockDb.user.findUnique.mockResolvedValue({ suspendedAt: new Date() });
-    expect(await (await caller(signedIn)).getUploadStatus()).toEqual({ allowed: false });
+    expect(await (await caller(signedIn)).getUploadStatus()).toEqual({ allowed: false, maxSizeMb: 10 });
+  });
+
+  // The pages check a photo's size against this before sending it (#569)
+  test.each([
+    ['25', 25],
+    ['', 10],
+    ['lots', 10],
+    ['0', 10],
+  ])('MAX_UPLOAD_SIZE_MB=%j gives a limit of %i MB', async (value, maxSizeMb) => {
+    vi.stubEnv('MAX_UPLOAD_SIZE_MB', value);
+    expect(await (await caller()).getUploadStatus()).toMatchObject({ maxSizeMb });
   });
 });
 

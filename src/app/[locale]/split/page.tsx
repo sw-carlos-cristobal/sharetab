@@ -6,6 +6,7 @@ import { TRPCClientError } from '@trpc/client';
 import { Link, useRouter } from '@/i18n/navigation';
 import { trpc } from '@/lib/trpc';
 import { localeHeaders } from '@/lib/locale-header';
+import { isOverUploadLimit } from '@/lib/upload-size';
 import { amountInputStep, currencyStep, formatCents, centsToDecimal, editedAmount, parseToCents } from '@/lib/money';
 import { billTotals, calculateSplitTotals } from '@/lib/split-calculator';
 import { canStoreClaimIdentity, setStoredClaimIdentity } from '@/lib/guest-session';
@@ -154,6 +155,12 @@ export default function GuestSplitPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const maxSizeMb = uploadStatus.data?.maxSizeMb;
+    if (isOverUploadLimit(file, maxSizeMb)) {
+      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
+      return;
+    }
 
     setUploading(true);
     setErrorMessage('');
