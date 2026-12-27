@@ -256,7 +256,7 @@ describe('names are trimmed', () => {
   });
 
   // #407: these saved, and then the group page left out Pay via Venmo without saying why
-  test.each(['@', 'ada lovelace', '@ada lovelace', ' @ '])(
+  test.each(['@', 'ada lovelace', '@ada lovelace', ' @ ', '@@', '@ @'])(
     'updateProfile refuses the Venmo username %j',
     async (venmoUsername) => {
       mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null });
@@ -272,6 +272,7 @@ describe('names are trimmed', () => {
   test.each([
     ['ada-lovelace', 'ada-lovelace'],
     [' @ada-lovelace ', 'ada-lovelace'],
+    ['@@ada-lovelace', 'ada-lovelace'],
     ['   ', null],
     [null, null],
   ])('updateProfile stores the Venmo username %j as %j', async (venmoUsername, stored) => {
