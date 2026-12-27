@@ -105,8 +105,9 @@ export default function GuestSplitPage() {
   const createSplit = trpc.guest.createSplit.useMutation();
   const createClaimSession = trpc.guest.createClaimSession.useMutation();
 
-  // Each scan starts its loading messages at a random one
+  // Each scan starts its loading messages at a random one, and clears the last one's error
   function startProcessing() {
+    setErrorMessage('');
     setLoadingMsgIdx(randomLoadingMessageIndex());
     setStep('processing');
   }
@@ -523,9 +524,11 @@ export default function GuestSplitPage() {
             </div>
           ) : (
             <>
+              {/* Both inputs are sr-only, not hidden, so Tab reaches them (#415); the label shows
+                  their focus and, being relative, keeps focusing them from scrolling the page */}
               {/* Camera capture button - mobile optimized */}
               <label
-                className="flex flex-col items-center gap-4 rounded-2xl bg-primary p-8 text-primary-foreground cursor-pointer active:scale-[0.98] transition-transform"
+                className="relative flex flex-col items-center gap-4 rounded-2xl bg-primary p-8 text-primary-foreground cursor-pointer active:scale-[0.98] transition-transform has-focus-visible:ring-3 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
                 data-testid="guest-snap-upload"
               >
                 <div className="rounded-full bg-primary-foreground/20 p-4">
@@ -538,7 +541,7 @@ export default function GuestSplitPage() {
                   capture="environment"
                   onChange={handleFileUpload}
                   disabled={uploading}
-                  className="hidden"
+                  className="sr-only"
                 />
               </label>
 
@@ -553,7 +556,7 @@ export default function GuestSplitPage() {
 
               {/* Gallery upload */}
               <label
-                className="flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-muted-foreground/25 p-8 cursor-pointer hover:border-primary/50 transition-colors active:scale-[0.98]"
+                className="relative flex flex-col items-center gap-4 rounded-2xl border-2 border-dashed border-muted-foreground/25 p-8 cursor-pointer hover:border-primary/50 transition-colors active:scale-[0.98] has-focus-visible:ring-3 has-focus-visible:ring-ring has-focus-visible:ring-offset-2 has-focus-visible:ring-offset-background"
                 data-testid="guest-gallery-upload"
               >
                 <div className="rounded-full bg-muted p-4">
@@ -565,7 +568,7 @@ export default function GuestSplitPage() {
                   accept="image/jpeg,image/png,image/webp,image/heic"
                   onChange={handleFileUpload}
                   disabled={uploading}
-                  className="hidden"
+                  className="sr-only"
                   data-testid="guest-file-input"
                 />
               </label>
@@ -605,6 +608,13 @@ export default function GuestSplitPage() {
               {t('people.title')}
             </h2>
           </div>
+
+          {/* A failed rescan returns here, not to the upload step (#416) */}
+          {errorMessage && (
+            <div role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
+              {errorMessage}
+            </div>
+          )}
 
           <p className="text-sm text-muted-foreground">{t('people.subtitle')}</p>
 

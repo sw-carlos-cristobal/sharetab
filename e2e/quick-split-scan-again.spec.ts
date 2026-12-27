@@ -71,3 +71,40 @@ test('a rescan with corrections replaces the items with the new scan', async ({ 
   expect(rescanned).toBeGreaterThan(0);
   await expect(page.getByText(`Tap people to assign (0/${rescanned})`)).toBeVisible();
 });
+
+// #416: the reason was kept for the upload step, but the guest is sent back to the people step, so
+// a failed rescan looked like nothing had happened
+test('a failed rescan says why on the step it returns to, until the next try', async ({ page }) => {
+  test.setTimeout(330_000);
+  await page.goto('/en/split');
+  await page.getByTestId('guest-file-input').setInputFiles(RECEIPT_IMAGE);
+  await expect(page.getByTestId('guest-people-step')).toBeVisible({ timeout: 150_000 });
+
+  // The server's answer once a receipt has had its scans for the hour. Reaching the real limit
+  // would spend this address's own hourly scans, which other tests need.
+  const message = 'Too many processing attempts. Please try again later.';
+  const scans = '**/api/trpc/guest.processReceipt**';
+  await page.route(scans, (route) =>
+    route.fulfill({
+      status: 429,
+      contentType: 'application/json',
+      body: JSON.stringify([
+        { error: { json: { message, code: -32029, data: { code: 'TOO_MANY_REQUESTS', httpStatus: 429 } } } },
+      ]),
+    }),
+  );
+  const rescan = async () => {
+    await page.getByRole('button', { name: 'Rescan with corrections' }).click();
+    await page.getByPlaceholder(/The total should be/).fill('There is one more item at $1.00');
+    await page.getByRole('button', { name: 'Rescan', exact: true }).click();
+  };
+  await rescan();
+  await expect(page.getByTestId('guest-people-step')).toBeVisible();
+  await expect(page.getByText(message)).toBeVisible();
+
+  await page.unroute(scans);
+  await rescan();
+  await expect(page.getByTestId('guest-processing')).toBeVisible();
+  await expect(page.getByTestId('guest-people-step')).toBeVisible({ timeout: 150_000 });
+  await expect(page.getByText(message)).toHaveCount(0);
+});
