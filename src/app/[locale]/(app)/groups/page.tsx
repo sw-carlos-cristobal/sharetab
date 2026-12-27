@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Archive, ArchiveRestore, Plus, Search } from 'lucide-react';
+import { toast } from 'sonner';
 
 const GROUPS_PER_PAGE = 12;
 
@@ -30,17 +31,33 @@ function GroupsContent() {
   const [showAll, setShowAll] = useState(false);
 
   const groups = trpc.groups.list.useQuery();
-  const archivedGroups = trpc.groups.listArchived.useQuery(undefined, { enabled: showArchived });
+  // Loaded even while they're hidden: someone whose groups are all archived has to be told
+  // about them, and given a way to them (#421)
+  const archivedGroups = trpc.groups.listArchived.useQuery();
+  // The acting user, not the session's: an admin impersonating someone acts as them
+  const profile = trpc.auth.getProfile.useQuery();
   const unarchive = trpc.groups.unarchive.useMutation({
     onSuccess: () => {
       groups.refetch();
       archivedGroups.refetch();
     },
+    onError: (err) => toast.error(err.message),
   });
 
   const activeList = showArchived ? archivedGroups.data : groups.data;
-  const isLoading = showArchived ? archivedGroups.isLoading : groups.isLoading;
-  const hasGroups = (groups.data?.length ?? 0) > 0 || (archivedGroups.data?.length ?? 0) > 0;
+  const archivedCount = archivedGroups.data?.length ?? 0;
+  const hasActiveGroups = (groups.data?.length ?? 0) > 0;
+  // With no active groups, what to say depends on whether there are archived ones
+  const isLoading = showArchived
+    ? archivedGroups.isLoading
+    : groups.isLoading || (!hasActiveGroups && archivedGroups.isLoading);
+  const hasGroups = hasActiveGroups || archivedCount > 0;
+
+  // groups.unarchive refuses plain members (#368)
+  const canUnarchive = (group: { members: { role: string; user: { id: string } }[] }) => {
+    const role = group.members.find((m) => m.user.id === profile.data?.id)?.role;
+    return role === 'OWNER' || role === 'ADMIN';
+  };
 
   const filteredGroups = activeList?.filter((group) => group.name.toLowerCase().includes(search.toLowerCase()));
 
@@ -90,6 +107,17 @@ function GroupsContent() {
           <CardContent className="py-12 text-center">
             {showArchived ? (
               <p className="text-muted-foreground">{t('list.noArchived')}</p>
+            ) : archivedCount > 0 ? (
+              <>
+                <p className="text-muted-foreground">{t('list.noActiveGroups')}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t('list.archivedCount', { count: archivedCount })}
+                </p>
+                <Button variant="outline" className="mt-4" onClick={() => setShowArchived(true)}>
+                  <Archive className="mr-2 h-4 w-4" />
+                  {t('list.showArchived')}
+                </Button>
+              </>
             ) : (
               <>
                 <p className="text-muted-foreground">{t('list.noGroups')}</p>
@@ -140,7 +168,7 @@ function GroupsContent() {
                     {' · '}
                     {t('list.expenseCount', { count: group._count.expenses })}
                   </p>
-                  {showArchived && (
+                  {showArchived && canUnarchive(group) && (
                     <Button
                       size="sm"
                       variant="ghost"

@@ -58,6 +58,7 @@ const COUNT_MESSAGES: [namespace: string, key: string, values: (n: number) => Va
   ['dashboard', 'archivedGroups', (n) => ({ count: n })],
   ['groups', 'list.memberCount', (n) => ({ count: n })],
   ['groups', 'list.expenseCount', (n) => ({ count: n })],
+  ['groups', 'list.archivedCount', (n) => ({ count: n })],
   ['auth', 'invite.invitedBy', (n) => ({ inviter: 'Ana', group: 'Trip', count: n, name: tag, b: tag })],
   ['auth', 'invite.invited', (n) => ({ group: 'Trip', count: n, b: tag })],
   ['auth', 'login.rateLimited', (n) => ({ minutes: n })],
