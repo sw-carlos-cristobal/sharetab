@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeEach } from 'vitest';
+import { afterEach, describe, test, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('next/headers', () => ({
   cookies: vi.fn().mockResolvedValue({ get: vi.fn().mockReturnValue(null) }),
@@ -87,6 +87,10 @@ describe('AI provider setup (#280)', () => {
 });
 
 describe('guest.getUploadStatus', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   test('allows anonymous uploads by default', async () => {
     guestUploadsSetting(null);
     expect(await (await caller()).getUploadStatus()).toEqual({ allowed: true, maxSizeMb: 10 });

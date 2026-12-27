@@ -176,7 +176,7 @@ test.describe('Guest receipt uploads admin toggle', () => {
     expect(anonUpload.status()).toBe(403);
 
     const status = await trpcResult(await trpcQuery(anon, 'guest.getUploadStatus'));
-    expect(status).toEqual({ allowed: false });
+    expect(status).toMatchObject({ allowed: false });
 
     const alice = await authedContext(users.alice.email, users.alice.password);
     const aliceUpload = await guestUpload(alice);

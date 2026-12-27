@@ -135,15 +135,19 @@ function ScanReceiptContent({ params }: { params: Promise<{ groupId: string }> }
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const maxSizeMb = uploadStatus.data?.maxSizeMb;
+    setUploading(true);
+    setErrorMessage('');
+    // The error step offers to scan this receipt again, which mustn't be an earlier upload's
+    setReceiptId(null);
+
+    // Wait for the limit when it hasn't loaded yet; if it can't be had, the server still checks
+    const maxSizeMb = (uploadStatus.data ?? (await uploadStatus.refetch()).data)?.maxSizeMb;
     if (isOverUploadLimit(file, maxSizeMb)) {
+      setUploading(false);
       setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
       setStep('error');
       return;
     }
-
-    setUploading(true);
-    setErrorMessage('');
 
     try {
       const formData = new FormData();

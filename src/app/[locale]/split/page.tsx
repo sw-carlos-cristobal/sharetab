@@ -155,15 +155,19 @@ export default function GuestSplitPage() {
   async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    const maxSizeMb = uploadStatus.data?.maxSizeMb;
-    if (isOverUploadLimit(file, maxSizeMb)) {
-      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
-      return;
-    }
+    // Otherwise choosing the same file again, made smaller after a refusal, wouldn't be a change
+    e.target.value = '';
 
     setUploading(true);
     setErrorMessage('');
+
+    // Wait for the limit when it hasn't loaded yet; if it can't be had, the server still checks
+    const maxSizeMb = (uploadStatus.data ?? (await uploadStatus.refetch()).data)?.maxSizeMb;
+    if (isOverUploadLimit(file, maxSizeMb)) {
+      setUploading(false);
+      setErrorMessage(tc('upload.fileTooLarge', { max: maxSizeMb }));
+      return;
+    }
 
     try {
       const formData = new FormData();
