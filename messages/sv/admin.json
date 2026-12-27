@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridian-utloggning",
     "actionNotifyPrefChanged": "Notifieringsinställning ändrad",
     "filesDeleted": "{count, plural, one {# fil} other {# filer}}",
+    "receiptsDeleted": "{count, plural, one {# kvitto} other {# kvitton}}",
+    "splitsDeleted": "{count, plural, one {# delning} other {# delningar}}",
     "actionAIProviderTest": "AI-leverantörstest",
     "actionGuestUploadsChanged": "Gästuppladdning ändrad",
     "actionExportCreated": "Dataexport"

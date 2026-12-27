@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridian 登出",
     "actionNotifyPrefChanged": "通知偏好变更",
     "filesDeleted": "{count} 个文件",
+    "receiptsDeleted": "{count} 张收据",
+    "splitsDeleted": "{count} 个分账",
     "actionAIProviderTest": "AI 提供商测试",
     "actionGuestUploadsChanged": "访客上传变更",
     "actionExportCreated": "数据导出"

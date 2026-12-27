@@ -12,6 +12,45 @@ test.describe('Admin audit log', () => {
     await expect(page.getByRole('heading', { name: 'Audit Log' })).toBeVisible();
   });
 
+  // #446: every deleted count read as files. The entries are put into the page's answer, since the
+  // suite can't make a receipt or split old enough to be cleaned up
+  test('says what was deleted: receipts, splits or files', async ({ page }) => {
+    const entry = (id: string, action: string, deletedCount: number) => ({
+      id,
+      action,
+      targetId: null,
+      metadata: { deletedCount },
+      adminName: 'Audit Test',
+      createdAt: new Date().toISOString(),
+    });
+    await page.route(
+      (url) => url.pathname.includes('admin.getAuditLog'),
+      async (route) => {
+        const response = await route.fetch();
+        const answers = await response.json();
+        const index = new URL(route.request().url()).pathname.split('/').pop()!.split(',').indexOf('admin.getAuditLog');
+        answers[index].result.data = {
+          json: {
+            items: [
+              entry('a', 'UNUSED_RECEIPTS_CLEANED', 2),
+              entry('b', 'EXPIRED_SPLITS_CLEANED', 1),
+              entry('c', 'ORPHANS_CLEANED', 3),
+            ],
+          },
+        };
+        await route.fulfill({ response, json: answers });
+      },
+    );
+    await login(page, users.alice.email, users.alice.password);
+    await page.goto('/en/admin');
+
+    const rows = page.locator('tr', { hasText: 'Audit Test' });
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0)).toContainText('2 receipts');
+    await expect(rows.nth(1)).toContainText('1 split');
+    await expect(rows.nth(2)).toContainText('3 files');
+  });
+
   test('audit log API returns entries', async () => {
     const ctx = await authedContext(users.alice.email, users.alice.password);
     const res = await trpcQuery(ctx, 'admin.getAuditLog', { limit: 10 });

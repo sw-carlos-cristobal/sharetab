@@ -57,6 +57,14 @@ export function formatCents(cents: number, currency = 'USD', locale: string = de
 }
 
 /**
+ * An exchange rate as the page's language writes it, to six significant digits rather than a fixed
+ * number of decimals: 1 IDR is about 0.0000437 GBP, which four decimals showed as 0.0000 (#374).
+ */
+export function formatRate(rate: number, locale: string = defaultLocale): string {
+  return new Intl.NumberFormat(moneyLocales[locale] ?? locale, { maximumSignificantDigits: 6 }).format(rate);
+}
+
+/**
  * An amount as typed ("12.99", "1,000") in hundredths, or 0 when it isn't a number. With a
  * `currency` that has no decimals, an amount with a fraction ("1000.50" yen) counts as not a number
  * too (#335). Digits past the second decimal are dropped.

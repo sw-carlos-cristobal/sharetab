@@ -251,6 +251,8 @@
     "actionMeridianLogout": "Meridian-Abmeldung",
     "actionNotifyPrefChanged": "Benachrichtigungspräferenz geändert",
     "filesDeleted": "{count, plural, one {# Datei} other {# Dateien}}",
+    "receiptsDeleted": "{count, plural, one {# Beleg} other {# Belege}}",
+    "splitsDeleted": "{count, plural, one {# Aufteilung} other {# Aufteilungen}}",
     "actionAIProviderTest": "KI-Anbietertest",
     "actionGuestUploadsChanged": "Gast-Uploads geändert",
     "actionExportCreated": "Datenexport"

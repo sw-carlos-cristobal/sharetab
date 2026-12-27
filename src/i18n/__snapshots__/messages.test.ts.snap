@@ -7,6 +7,16 @@ exports[`count messages > read as they should for none, one and two in de 1`] = 
     "1 Datei",
     "2 Dateien",
   ],
+  "admin.audit.receiptsDeleted": [
+    "0 Belege",
+    "1 Beleg",
+    "2 Belege",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 Aufteilungen",
+    "1 Aufteilung",
+    "2 Aufteilungen",
+  ],
   "admin.groups.count": [
     "0 Gruppen",
     "1 Gruppe",
@@ -136,6 +146,16 @@ exports[`count messages > read as they should for none, one and two in en 1`] = 
     "0 files",
     "1 file",
     "2 files",
+  ],
+  "admin.audit.receiptsDeleted": [
+    "0 receipts",
+    "1 receipt",
+    "2 receipts",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 splits",
+    "1 split",
+    "2 splits",
   ],
   "admin.groups.count": [
     "0 groups",
@@ -267,6 +287,16 @@ exports[`count messages > read as they should for none, one and two in es 1`] = 
     "1 archivo",
     "2 archivos",
   ],
+  "admin.audit.receiptsDeleted": [
+    "0 recibos",
+    "1 recibo",
+    "2 recibos",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 divisiones",
+    "1 división",
+    "2 divisiones",
+  ],
   "admin.groups.count": [
     "0 grupos",
     "1 grupo",
@@ -396,6 +426,16 @@ exports[`count messages > read as they should for none, one and two in fr 1`] = 
     "0 fichier",
     "1 fichier",
     "2 fichiers",
+  ],
+  "admin.audit.receiptsDeleted": [
+    "0 reçu",
+    "1 reçu",
+    "2 reçus",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 partage",
+    "1 partage",
+    "2 partages",
   ],
   "admin.groups.count": [
     "0 groupe",
@@ -527,6 +567,16 @@ exports[`count messages > read as they should for none, one and two in pt-BR 1`]
     "1 arquivo",
     "2 arquivos",
   ],
+  "admin.audit.receiptsDeleted": [
+    "0 recibo",
+    "1 recibo",
+    "2 recibos",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 divisão",
+    "1 divisão",
+    "2 divisões",
+  ],
   "admin.groups.count": [
     "0 grupo",
     "1 grupo",
@@ -656,6 +706,16 @@ exports[`count messages > read as they should for none, one and two in sv 1`] = 
     "0 filer",
     "1 fil",
     "2 filer",
+  ],
+  "admin.audit.receiptsDeleted": [
+    "0 kvitton",
+    "1 kvitto",
+    "2 kvitton",
+  ],
+  "admin.audit.splitsDeleted": [
+    "0 delningar",
+    "1 delning",
+    "2 delningar",
   ],
   "admin.groups.count": [
     "0 grupper",
