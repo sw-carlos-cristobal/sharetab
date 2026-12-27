@@ -8,3 +8,12 @@ export function parseBooleanValue(raw: string | undefined): boolean | null {
   if (FALSE_VALUES.has(value)) return false;
   return null;
 }
+
+/**
+ * A setting's value, or `fallback` when it's unset or blank. Use this for a string setting with a
+ * default, not `process.env.X ?? 'default'`: docker-compose and the Unraid template pass an empty
+ * string for a setting left empty, and `??` keeps it (#418).
+ */
+export function envString(name: string, fallback: string): string {
+  return process.env[name]?.trim() || fallback;
+}
