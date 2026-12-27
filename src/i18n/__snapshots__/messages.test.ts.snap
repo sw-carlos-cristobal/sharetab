@@ -87,6 +87,11 @@ exports[`count messages > read as they should for none, one and two in de 1`] = 
     "Alle Artikel zuordnen (1 übrig)",
     "Alle Artikel zuordnen (2 übrig)",
   ],
+  "groups.list.archivedCount": [
+    "Sie haben 0 archivierte Gruppen.",
+    "Sie haben 1 archivierte Gruppe.",
+    "Sie haben 2 archivierte Gruppen.",
+  ],
   "groups.list.expenseCount": [
     "0 Ausgaben",
     "1 Ausgabe",
@@ -211,6 +216,11 @@ exports[`count messages > read as they should for none, one and two in en 1`] = 
     "Assign all items (0 remaining)",
     "Assign all items (1 remaining)",
     "Assign all items (2 remaining)",
+  ],
+  "groups.list.archivedCount": [
+    "You have 0 archived groups.",
+    "You have 1 archived group.",
+    "You have 2 archived groups.",
   ],
   "groups.list.expenseCount": [
     "0 expenses",
@@ -337,6 +347,11 @@ exports[`count messages > read as they should for none, one and two in es 1`] = 
     "Asignar todos los artículos (1 restante)",
     "Asignar todos los artículos (2 restantes)",
   ],
+  "groups.list.archivedCount": [
+    "Tienes 0 grupos archivados.",
+    "Tienes 1 grupo archivado.",
+    "Tienes 2 grupos archivados.",
+  ],
   "groups.list.expenseCount": [
     "0 gastos",
     "1 gasto",
@@ -461,6 +476,11 @@ exports[`count messages > read as they should for none, one and two in fr 1`] = 
     "Attribuer tous les articles (0 restant)",
     "Attribuer tous les articles (1 restant)",
     "Attribuer tous les articles (2 restants)",
+  ],
+  "groups.list.archivedCount": [
+    "Vous avez 0 groupe archivé.",
+    "Vous avez 1 groupe archivé.",
+    "Vous avez 2 groupes archivés.",
   ],
   "groups.list.expenseCount": [
     "0 dépense",
@@ -587,6 +607,11 @@ exports[`count messages > read as they should for none, one and two in pt-BR 1`]
     "Atribuir todos os itens (1 restante)",
     "Atribuir todos os itens (2 restantes)",
   ],
+  "groups.list.archivedCount": [
+    "Você tem 0 grupo arquivado.",
+    "Você tem 1 grupo arquivado.",
+    "Você tem 2 grupos arquivados.",
+  ],
   "groups.list.expenseCount": [
     "0 despesa",
     "1 despesa",
@@ -711,6 +736,11 @@ exports[`count messages > read as they should for none, one and two in sv 1`] = 
     "Tilldela alla artiklar (0 kvar)",
     "Tilldela alla artiklar (1 kvar)",
     "Tilldela alla artiklar (2 kvar)",
+  ],
+  "groups.list.archivedCount": [
+    "Du har 0 arkiverade grupper.",
+    "Du har 1 arkiverad grupp.",
+    "Du har 2 arkiverade grupper.",
   ],
   "groups.list.expenseCount": [
     "0 utgifter",

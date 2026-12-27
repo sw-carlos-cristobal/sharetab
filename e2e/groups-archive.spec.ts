@@ -1,5 +1,14 @@
 import { test, expect } from '@playwright/test';
-import { login, users, authedContext, createTestGroup, trpcMutation, trpcError, FAKE_JPEG } from './helpers';
+import {
+  login,
+  users,
+  authedContext,
+  createTestGroup,
+  removeTestUser,
+  trpcMutation,
+  trpcError,
+  FAKE_JPEG,
+} from './helpers';
 
 test.describe('Group Archiving', () => {
   // ── API-level tests ──────────────────────────────────────
@@ -350,6 +359,38 @@ test.describe('Group Archiving', () => {
       await dispose();
     });
 
+    // #421: archiving your only group lands here, on a page that said you had no groups
+    // and gave no way to the archived one
+    test('someone whose only group is archived is told about it and can open it', async ({ page }) => {
+      const email = `only-archived-${Date.now()}@example.com`;
+      const password = 'password123';
+      const registered = await trpcMutation(page.request, 'auth.register', { name: 'Only Archived', email, password });
+      expect(registered.ok(), await registered.text()).toBe(true);
+      try {
+        await login(page, email, password);
+        await page.goto('/en/groups');
+        await expect(page.getByText('No groups yet.')).toBeVisible();
+        await expect(page.getByRole('button', { name: /Archived/ })).toHaveCount(0);
+
+        const { groupId, dispose } = await createTestGroup(email, password, [], 'Only Group');
+        await page.goto(`/en/groups/${groupId}/settings`);
+        await page.getByRole('button', { name: /Archive group/ }).click();
+        await page.getByRole('alertdialog').getByRole('button', { name: 'Archive group' }).click();
+        await page.waitForURL('**/groups', { timeout: 10000 });
+
+        await expect(page.getByText('No active groups.')).toBeVisible();
+        await expect(page.getByText('You have 1 archived group.')).toBeVisible();
+        await expect(page.getByText('No groups yet.')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: 'Archived', exact: true })).toBeVisible();
+        await page.getByRole('button', { name: 'Show archived groups' }).click();
+        await expect(page.getByRole('link', { name: /Only Group/ })).toBeVisible();
+
+        await dispose();
+      } finally {
+        await removeTestUser(email);
+      }
+    });
+
     test('archived group detail shows archived banner', async ({ page }) => {
       await login(page, users.alice.email, users.alice.password);
 
@@ -515,6 +556,61 @@ test.describe('Group Archiving', () => {
       await expect(page.getByRole('button', { name: /Unarchive/ })).toHaveCount(0);
 
       await dispose();
+    });
+
+    // #368: the groups list offered Unarchive to everyone, and the refusal showed nothing
+    test('the groups list offers Unarchive to the owner, not to a plain member', async ({ page, browser }) => {
+      const { owner, groupId, dispose } = await createTestGroup(
+        users.alice.email,
+        users.alice.password,
+        [{ email: users.bob.email, password: users.bob.password }],
+        'Archive List Roles',
+      );
+      await trpcMutation(owner, 'groups.archive', { groupId });
+
+      await login(page, users.bob.email, users.bob.password);
+      await page.goto('/en/groups?archived=1');
+      const memberCard = page.locator(`a[href$="/groups/${groupId}"]`);
+      // Wait for the profile too: the button stays hidden until the viewer is known
+      await page.waitForLoadState('networkidle');
+      await expect(memberCard).toBeVisible();
+      await expect(memberCard.getByRole('button', { name: 'Unarchive' })).toHaveCount(0);
+
+      const ownerContext = await browser.newContext();
+      try {
+        const ownerPage = await ownerContext.newPage();
+        await login(ownerPage, users.alice.email, users.alice.password);
+        await ownerPage.goto('/en/groups?archived=1');
+        await ownerPage.getByPlaceholder('Search groups...').fill('Archive List Roles');
+        const ownerCard = ownerPage.locator(`a[href$="/groups/${groupId}"]`);
+        await ownerCard.getByRole('button', { name: 'Unarchive' }).click();
+        await expect(ownerCard).toHaveCount(0);
+        await ownerPage.getByRole('button', { name: 'Archived', exact: true }).click();
+        await expect(ownerCard).toBeVisible();
+      } finally {
+        await ownerContext.close();
+        await dispose();
+      }
+    });
+
+    test('a refused unarchive from the groups list says why', async ({ page }) => {
+      await login(page, users.alice.email, users.alice.password);
+      const { owner, groupId, dispose } = await createTestGroup(
+        users.alice.email,
+        users.alice.password,
+        [],
+        'Archive List Refused',
+      );
+      await trpcMutation(owner, 'groups.archive', { groupId });
+      await page.goto('/en/groups?archived=1');
+      await page.getByPlaceholder('Search groups...').fill('Archive List Refused');
+      const button = page.locator(`a[href$="/groups/${groupId}"]`).getByRole('button', { name: 'Unarchive' });
+      await expect(button).toBeVisible();
+
+      // Gone by the time the owner taps the button
+      await dispose();
+      await button.click();
+      await expect(page.getByText('Not a member of this group')).toBeVisible();
     });
 
     // tRPC acts as the impersonated user while useSession() still reports the admin,
