@@ -3,6 +3,7 @@ import { createMailTransport, mailFrom, publicBaseUrl } from './mailer';
 import { isProviderConfigured } from '@/server/ai/registry';
 import { checkOpenAICodexHealth } from './openai-codex-login';
 import { getStoredMeridianTokenExpiry, refreshIfNeeded as refreshMeridianToken } from './meridian-login';
+import { envString } from './env';
 import { logger } from './logger';
 
 // ─── Types ────────────────────────────────────────────────
@@ -95,7 +96,7 @@ function accountEmail(healthData: { auth?: { email?: unknown } }): { email?: str
 }
 
 async function runMeridianHealthCheck(): Promise<MeridianHealthResult> {
-  const port = process.env.MERIDIAN_PORT ?? '3457';
+  const port = envString('MERIDIAN_PORT', '3457');
   const baseUrl = `http://127.0.0.1:${port}`;
 
   // Step 1: Check if proxy is running at all

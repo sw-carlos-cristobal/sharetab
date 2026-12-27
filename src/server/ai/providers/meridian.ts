@@ -3,6 +3,7 @@ import type { AIProvider } from '../provider';
 import type { ReceiptExtractionResult } from '../schema';
 import { receiptExtractionSchema } from '../schema';
 import { RECEIPT_EXTRACTION_PROMPT } from '../prompts/receipt-extraction';
+import { envString } from '@/server/lib/env';
 import { logger } from '@/server/lib/logger';
 
 type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp';
@@ -81,7 +82,7 @@ async function ensureMeridian(): Promise<number> {
     await refreshIfNeeded();
 
     const { startProxyServer } = await import('@rynfar/meridian');
-    const port = parseInt(process.env.MERIDIAN_PORT ?? '3457', 10);
+    const port = parseInt(envString('MERIDIAN_PORT', '3457'), 10);
     const proxy = await startProxyServer({
       port,
       host: '127.0.0.1',

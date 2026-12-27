@@ -1,4 +1,7 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { join } from 'path';
 
 // Mock next-auth (must come before other imports that transitively import it)
 vi.mock('next-auth', () => ({
@@ -792,6 +795,38 @@ describe('cleanupExpiredSplits', () => {
     expect(mockDb.adminAuditLog.create).toHaveBeenCalledWith({
       data: { adminId: 'admin-1', action: 'EXPIRED_SPLITS_CLEANED', metadata: { deletedCount: 1001 } },
     });
+  });
+});
+
+// #418: a blank UPLOAD_DIR resolved to the app's own folder, so cleaning up unused files would have
+// deleted the app
+describe('cleanupOrphans with a blank UPLOAD_DIR', () => {
+  test('cleans the default uploads folder and nothing outside it', async () => {
+    // Everything happens in a temporary folder standing in for the app's
+    const appDir = mkdtempSync(join(tmpdir(), 'sharetab-cleanup-'));
+    const cwd = vi.spyOn(process, 'cwd').mockReturnValue(appDir);
+    try {
+      expect(process.cwd()).toBe(appDir);
+      vi.stubEnv('ADMIN_EMAIL', 'admin@example.com');
+      vi.stubEnv('UPLOAD_DIR', '');
+      vi.clearAllMocks();
+      cwd.mockReturnValue(appDir);
+      mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null });
+      mockDb.receipt.findMany.mockResolvedValue([{ imagePath: 'receipts/kept.jpg' }]);
+      mkdirSync(join(appDir, 'uploads', 'receipts'), { recursive: true });
+      const outside = join(appDir, 'server.js');
+      const kept = join(appDir, 'uploads', 'receipts', 'kept.jpg');
+      const orphan = join(appDir, 'uploads', 'receipts', 'orphan.jpg');
+      for (const file of [outside, kept, orphan]) writeFileSync(file, 'x');
+
+      const api = await callerAs(adminSession);
+      await expect(api.cleanupOrphans()).resolves.toMatchObject({ deletedCount: 1 });
+      expect([outside, kept, orphan].map((file) => existsSync(file))).toEqual([true, true, false]);
+    } finally {
+      cwd.mockRestore();
+      vi.unstubAllEnvs();
+      rmSync(appDir, { recursive: true, force: true });
+    }
   });
 });
 

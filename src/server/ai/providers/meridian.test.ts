@@ -39,6 +39,7 @@ describe('MeridianProvider proxy start', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   test('tries to start the proxy again after a failed start', async () => {
@@ -49,6 +50,15 @@ describe('MeridianProvider proxy start', () => {
     expect(await new MeridianProvider().isAvailable()).toBe(false);
     expect(await new MeridianProvider().isAvailable()).toBe(true);
     expect(startProxyServer).toHaveBeenCalledTimes(2);
+  });
+
+  test('starts on the default port when MERIDIAN_PORT is blank (#418)', async () => {
+    vi.stubEnv('MERIDIAN_PORT', '');
+    startProxyServer.mockResolvedValueOnce(proxyInstance());
+    const { MeridianProvider } = await import('./meridian');
+
+    expect(await new MeridianProvider().isAvailable()).toBe(true);
+    expect(startProxyServer).toHaveBeenCalledWith(expect.objectContaining({ port: 3457 }));
   });
 
   test('concurrent callers share one start attempt', async () => {

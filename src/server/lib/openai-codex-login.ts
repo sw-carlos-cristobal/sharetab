@@ -1,10 +1,11 @@
 import { randomBytes, createHash } from 'crypto';
 import { mkdirSync, readFileSync, writeFileSync, unlinkSync } from 'fs';
 import { dirname, join } from 'path';
+import { envString } from './env';
 import { logger } from './logger';
 import { describeTokenError, MALFORMED_TOKEN_RESPONSE, readTokenBody } from './oauth-token-response';
 
-const CLIENT_ID = process.env.OPENAI_CODEX_CLIENT_ID ?? 'app_EMoamEEZ73f0CkXaXp7hrann';
+const CLIENT_ID = envString('OPENAI_CODEX_CLIENT_ID', 'app_EMoamEEZ73f0CkXaXp7hrann');
 const AUTHORIZE_ENDPOINT = 'https://auth.openai.com/oauth/authorize';
 const TOKEN_ENDPOINT = 'https://auth.openai.com/oauth/token';
 const CODEX_BASE_URL = 'https://chatgpt.com/backend-api/codex';
@@ -101,7 +102,7 @@ function generateCodeChallenge(verifier: string): string {
 }
 
 function getCredentialPath(): string {
-  const codexHome = process.env.OPENAI_CODEX_DIR ?? '/app/chatgpt';
+  const codexHome = envString('OPENAI_CODEX_DIR', '/app/chatgpt');
   return join(codexHome, 'auth.json');
 }
 

@@ -55,6 +55,8 @@ import {
 import { requirePasswordLogin } from '@/server/lib/password-login';
 import { isAdmin } from '@/server/lib/admin-email';
 import { REGISTRATION_MODES, readRegistrationMode } from '@/server/lib/registration-mode';
+import { envString } from '@/server/lib/env';
+import { getUploadDir } from '@/server/lib/upload-dir';
 import { isGuestUploadsForcedOff, readGuestUploadsSetting, saveGuestUploadsSetting } from '@/server/lib/guest-uploads';
 import { dropFromPendingReceipts } from '@/server/lib/pending-receipts';
 import { newShareToken } from '@/server/lib/share-token';
@@ -197,7 +199,7 @@ export const adminRouter = createTRPCRouter({
 
       aiStatus = authProvidersNeedingLogin.length > 0 ? 'requires_auth' : 'available';
     } catch {
-      aiProvider = process.env.AI_PROVIDER_PRIORITY ?? 'not configured';
+      aiProvider = envString('AI_PROVIDER_PRIORITY', 'not configured');
       aiStatus = 'unavailable';
     }
 
@@ -949,7 +951,7 @@ export const adminRouter = createTRPCRouter({
     const dbPaths = new Set(receipts.map((r) => r.imagePath));
 
     // Scan uploads directory
-    const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? './uploads');
+    const uploadDir = getUploadDir();
 
     let totalDiskUsage = 0;
     let orphanCount = 0;
@@ -1007,7 +1009,7 @@ export const adminRouter = createTRPCRouter({
     });
     const dbPaths = new Set(receipts.map((r) => r.imagePath));
 
-    const uploadDir = path.resolve(process.cwd(), process.env.UPLOAD_DIR ?? './uploads');
+    const uploadDir = getUploadDir();
 
     let deletedCount = 0;
     let freedBytes = 0;

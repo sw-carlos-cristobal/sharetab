@@ -5,8 +5,9 @@ export async function register() {
       const { getBuildInfo } = await import('@/server/lib/build-info');
       const { version, commitSha } = getBuildInfo();
 
-      const { logger } = await import('@/server/lib/logger');
+      const { logger, warnAboutUnknownLogLevel } = await import('@/server/lib/logger');
       logger.info('app.startup', { version, commitSha });
+      warnAboutUnknownLogLevel();
 
       const { startPoller } = await import('@/server/lib/auth-health-poller');
       startPoller();

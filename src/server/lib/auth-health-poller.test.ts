@@ -90,6 +90,14 @@ describe('MeridianHealthPoller', () => {
     expect(result.email).toBe('user@test.com');
   });
 
+  test('checkMeridianHealth asks the default port when MERIDIAN_PORT is blank (#418)', async () => {
+    process.env.MERIDIAN_PORT = '';
+    vi.mocked(fetch).mockRejectedValueOnce(new Error('connection refused'));
+    const { checkMeridianHealth } = await import('./auth-health-poller');
+    await checkMeridianHealth();
+    expect(vi.mocked(fetch).mock.calls[0]![0]).toBe('http://127.0.0.1:3457/health');
+  });
+
   test('checkMeridianHealth returns unhealthy when health reports unhealthy', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(
       new Response(
