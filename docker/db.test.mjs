@@ -1057,6 +1057,7 @@ describe('parseModels', () => {
       'Account', 'Session', 'VerificationToken', 'PasswordResetToken', 'User', 'Group', 'GroupMember',
       'GroupInvite', 'Expense', 'ExpenseShare', 'Receipt', 'ReceiptItem', 'ReceiptItemAssignment',
       'Settlement', 'ActivityLog', 'AdminAuditLog', 'SystemSetting', 'SystemInvite', 'GuestSplit',
+      'ApiToken', 'ApiIdempotencyKey',
     ];
     const current = parseModels(realSchema);
     for (const table of shipped) {

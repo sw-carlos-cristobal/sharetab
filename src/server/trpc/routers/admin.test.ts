@@ -77,6 +77,9 @@ const mockDb = {
   passwordResetToken: {
     deleteMany: vi.fn(),
   },
+  apiToken: {
+    deleteMany: vi.fn(),
+  },
   guestSplit: {
     findMany: vi.fn(),
   },
@@ -521,8 +524,11 @@ describe('guest uploads toggle', () => {
     vi.stubEnv('ADMIN_EMAIL', 'admin@example.com');
     vi.stubEnv('DISABLE_GUEST_UPLOADS', '');
     vi.clearAllMocks();
+    vi.stubEnv('DISABLE_API', '');
     const { _resetGuestUploadsCache } = await import('@/server/lib/guest-uploads');
     _resetGuestUploadsCache();
+    const { _resetApiSettingCache } = await import('@/server/lib/api-tokens');
+    _resetApiSettingCache();
     mockDb.user.findUnique.mockResolvedValue({ suspendedAt: null });
   });
 
@@ -574,6 +580,36 @@ describe('guest uploads toggle', () => {
     });
     expect(mockDb.systemSetting.upsert).not.toHaveBeenCalled();
     expect(mockDb.adminAuditLog.create).not.toHaveBeenCalled();
+  });
+
+  // #426: the REST API's switch works as the guest uploads one does
+  test('reports the API as enabled until an admin saves the setting', async () => {
+    mockDb.systemSetting.findUnique.mockResolvedValue(null);
+    const api = await callerAs(adminSession);
+    expect(await api.getApiEnabled()).toEqual({ enabled: true, forcedOffByEnv: false });
+  });
+
+  test('saving the API setting upserts it and writes an audit entry', async () => {
+    const api = await callerAs(adminSession);
+    expect(await api.setApiEnabled({ enabled: false })).toEqual({ enabled: false });
+    expect(mockDb.systemSetting.upsert).toHaveBeenCalledWith({
+      where: { key: 'apiEnabled' },
+      update: { value: 'false' },
+      create: { key: 'apiEnabled', value: 'false' },
+    });
+    expect(mockDb.adminAuditLog.create).toHaveBeenCalledWith({
+      data: { adminId: 'admin-1', action: 'API_SETTING_CHANGED', metadata: { enabled: false } },
+    });
+  });
+
+  test('refuses to save the API setting while DISABLE_API locks it', async () => {
+    vi.stubEnv('DISABLE_API', 'true');
+    const api = await callerAs(adminSession);
+    await expect(api.setApiEnabled({ enabled: true })).rejects.toMatchObject({
+      code: 'PRECONDITION_FAILED',
+      messageKey: 'apiLockedOff',
+    });
+    expect(mockDb.systemSetting.upsert).not.toHaveBeenCalled();
   });
 
   test('non-admins cannot read or change the setting', async () => {
@@ -973,7 +1009,11 @@ describe('password reset links (#397)', () => {
   test('suspending a user also deletes their reset link, so unsuspending doesn’t revive it', async () => {
     // A transaction client of its own: the delete must be in the transaction, after the user write
     // (the lock order resetPasswordWithToken uses)
-    const tx = { user: { update: vi.fn() }, passwordResetToken: { deleteMany: vi.fn() } };
+    const tx = {
+      user: { update: vi.fn() },
+      passwordResetToken: { deleteMany: vi.fn() },
+      apiToken: { deleteMany: vi.fn() },
+    };
     mockDb.$transaction.mockImplementationOnce(async (fn: (client: typeof tx) => unknown) => fn(tx));
     const api = await callerAs(adminSession);
 
@@ -985,6 +1025,8 @@ describe('password reset links (#397)', () => {
       tx.passwordResetToken.deleteMany.mock.invocationCallOrder[0]!,
     );
     expect(mockDb.passwordResetToken.deleteMany).not.toHaveBeenCalled();
+    // API tokens too, so unsuspending doesn't bring them back (#426)
+    expect(tx.apiToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'bob' } });
   });
 
   test('works without email configured: the way back in on such an instance', async () => {
@@ -1010,6 +1052,7 @@ describe('password reset links (#397)', () => {
       account: { deleteMany: vi.fn() },
       session: { deleteMany: vi.fn() },
       passwordResetToken: { deleteMany: vi.fn() },
+      apiToken: { deleteMany: vi.fn() },
       groupMember: {
         findMany: vi.fn().mockResolvedValue([]),
         findFirst: vi.fn(),
@@ -1028,6 +1071,7 @@ describe('password reset links (#397)', () => {
       tx.passwordResetToken.deleteMany.mock.invocationCallOrder[0]!,
     );
     expect(mockDb.passwordResetToken.deleteMany).not.toHaveBeenCalled();
+    expect(tx.apiToken.deleteMany).toHaveBeenCalledWith({ where: { userId: 'bob' } });
   });
 });
 
@@ -1047,6 +1091,7 @@ describe('deleting a user keeps their memberships, marked removed', () => {
       account: { deleteMany: vi.fn() },
       session: { deleteMany: vi.fn() },
       passwordResetToken: { deleteMany: vi.fn() },
+      apiToken: { deleteMany: vi.fn() },
       groupMember: {
         findMany: vi
           .fn()

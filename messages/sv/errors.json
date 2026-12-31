@@ -180,5 +180,18 @@
   "providerCreateFailed": "Det gick inte att skapa leverantören",
   "providerUnavailable": "Leverantören ”{provider}” är inte tillgänglig",
   "testImageTooLarge": "Bilden överskrider gränsen på 5 MB",
-  "extractionFailed": "Extraheringen misslyckades"
+  "extractionFailed": "Extraheringen misslyckades",
+  "apiDisabled": "API:et är avstängt på den här servern.",
+  "apiLockedOff": "API:et är låst avstängt av DISABLE_API",
+  "apiTokenInvalid": "API-token saknas, är ogiltig, har gått ut eller har återkallats.",
+  "apiTokenReadOnly": "Den här API-token är skrivskyddad. Skapa en token med läs- och skrivbehörighet för att göra ändringar.",
+  "apiTokenLimit": "Du kan ha högst {max} API-tokens. Återkalla en först.",
+  "apiTokenImpersonating": "API-tokens kan inte skapas när du visar som en annan användare.",
+  "apiInvalidRequest": "Ogiltig begäran: {detail}",
+  "apiInvalidJson": "Begärans innehåll är inte giltig JSON.",
+  "apiNotFound": "Det finns ingen API-väg på den här adressen.",
+  "apiMethodNotAllowed": "Den här API-vägen tar inte emot den metoden.",
+  "idempotencyKeyInvalid": "Rubriken Idempotency-Key måste vara 1 till 200 tecken.",
+  "idempotencyKeyReused": "Den här Idempotency-Key har redan använts för en annan begäran.",
+  "idempotencyKeyInProgress": "En begäran med den här Idempotency-Key pågår fortfarande. Försök igen om en stund."
 }

@@ -112,6 +112,11 @@ exports[`count messages > read as they should for none, one and two in de 1`] = 
     "1 Mitglied",
     "2 Mitglieder",
   ],
+  "settings.apiTokens.expiryDays": [
+    "Nach 0 Tagen",
+    "Nach 1 Tag",
+    "Nach 2 Tagen",
+  ],
   "split.assign.assignAllItems": [
     "Alle Artikel zuordnen (0 übrig)",
     "Alle Artikel zuordnen (1 übrig)",
@@ -251,6 +256,11 @@ exports[`count messages > read as they should for none, one and two in en 1`] = 
     "0 members",
     "1 member",
     "2 members",
+  ],
+  "settings.apiTokens.expiryDays": [
+    "After 0 days",
+    "After 1 day",
+    "After 2 days",
   ],
   "split.assign.assignAllItems": [
     "Assign all items (0 left)",
@@ -392,6 +402,11 @@ exports[`count messages > read as they should for none, one and two in es 1`] = 
     "1 miembro",
     "2 miembros",
   ],
+  "settings.apiTokens.expiryDays": [
+    "Tras 0 días",
+    "Tras 1 día",
+    "Tras 2 días",
+  ],
   "split.assign.assignAllItems": [
     "Asignar todos los artículos (0 restantes)",
     "Asignar todos los artículos (1 restante)",
@@ -531,6 +546,11 @@ exports[`count messages > read as they should for none, one and two in fr 1`] = 
     "0 membre",
     "1 membre",
     "2 membres",
+  ],
+  "settings.apiTokens.expiryDays": [
+    "Après 0 jour",
+    "Après 1 jour",
+    "Après 2 jours",
   ],
   "split.assign.assignAllItems": [
     "Attribuer tous les articles (0 restant)",
@@ -672,6 +692,11 @@ exports[`count messages > read as they should for none, one and two in pt-BR 1`]
     "1 membro",
     "2 membros",
   ],
+  "settings.apiTokens.expiryDays": [
+    "Após 0 dia",
+    "Após 1 dia",
+    "Após 2 dias",
+  ],
   "split.assign.assignAllItems": [
     "Atribuir todos os itens (0 restante)",
     "Atribuir todos os itens (1 restante)",
@@ -811,6 +836,11 @@ exports[`count messages > read as they should for none, one and two in sv 1`] = 
     "0 medlemmar",
     "1 medlem",
     "2 medlemmar",
+  ],
+  "settings.apiTokens.expiryDays": [
+    "Efter 0 dagar",
+    "Efter 1 dag",
+    "Efter 2 dagar",
   ],
   "split.assign.assignAllItems": [
     "Tilldela alla artiklar (0 kvar)",

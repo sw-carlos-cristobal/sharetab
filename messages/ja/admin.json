@@ -137,6 +137,15 @@
     "disabledStatus": "ログイン中のユーザーのみレシートをスキャンできます",
     "forcedOffStatus": "環境変数 DISABLE_GUEST_UPLOADS により無効に固定されています"
   },
+  "api": {
+    "title": "REST API",
+    "description": "設定で個人用 API トークンを作成し、/api/v1 の REST API で使えるようにします。Home Assistant や iOS ショートカットなどのスクリプトやツール向けです。オフにすると、再びオンにするまですべてのトークンが使えなくなります。",
+    "enabled": "有効",
+    "disabled": "無効",
+    "enabledStatus": "API トークンが使えます",
+    "disabledStatus": "API トークンは拒否されます",
+    "forcedOffStatus": "環境変数 DISABLE_API によりオフに固定されています"
+  },
   "aiStats": {
     "title": "AI使用状況",
     "totalProcessed": "処理済みレシート合計",
@@ -255,6 +264,7 @@
     "splitsDeleted": "割り勘{count}件",
     "actionAIProviderTest": "AIプロバイダーテスト",
     "actionGuestUploadsChanged": "ゲストアップロード変更",
+    "actionApiChanged": "API 変更",
     "actionExportCreated": "データエクスポート"
   },
   "meridianAuth": {

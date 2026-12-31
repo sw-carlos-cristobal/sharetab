@@ -180,5 +180,18 @@
   "providerCreateFailed": "Failed to create provider",
   "providerUnavailable": "Provider \"{provider}\" is not available",
   "testImageTooLarge": "Image exceeds 5 MB limit",
-  "extractionFailed": "Extraction failed"
+  "extractionFailed": "Extraction failed",
+  "apiDisabled": "The API is turned off on this server.",
+  "apiLockedOff": "The API is locked off by DISABLE_API",
+  "apiTokenInvalid": "The API token is missing, invalid, expired or revoked.",
+  "apiTokenReadOnly": "This API token is read-only. Create a read-write token to make changes.",
+  "apiTokenLimit": "You can have at most {max} API tokens. Revoke one first.",
+  "apiTokenImpersonating": "API tokens can't be created while viewing as another user.",
+  "apiInvalidRequest": "Invalid request: {detail}",
+  "apiInvalidJson": "The request body isn't valid JSON.",
+  "apiNotFound": "There's no API route at this address.",
+  "apiMethodNotAllowed": "This API route doesn't accept that method.",
+  "idempotencyKeyInvalid": "The Idempotency-Key header must be 1 to 200 characters.",
+  "idempotencyKeyReused": "This Idempotency-Key was already used for a different request.",
+  "idempotencyKeyInProgress": "A request with this Idempotency-Key is still running. Try again shortly."
 }

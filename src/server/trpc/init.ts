@@ -8,7 +8,9 @@ import { logger } from '../lib/logger';
 import { verifyAndParse } from '../lib/signed-cookie';
 import { AppError, errorShape } from '../lib/app-error';
 import { LOCALE_HEADER, localeFromHeader } from '@/lib/locale-header';
-import { defaultLocale } from '@/i18n/routing';
+import { defaultLocale, type Locale } from '@/i18n/routing';
+import type { Session } from 'next-auth';
+import type { ApiPrincipal } from '../lib/api-tokens';
 
 const IMPERSONATE_COOKIE = 'sharetab-impersonate';
 
@@ -52,6 +54,18 @@ export const createTRPCContext = async (opts?: { req?: Request }) => {
 
   return { session, db, headers, impersonating, locale: localeFromHeader(headers.get(LOCALE_HEADER)) };
 };
+
+/**
+ * The context of a REST API request (#426, src/server/api/v1.ts): the token's owner in place of a
+ * session, so the procedures it calls run with the same checks as the app. No impersonation.
+ */
+export function createApiContext(principal: ApiPrincipal, headers: Headers, locale: Locale): TRPCContext {
+  const session: Session = {
+    user: { id: principal.user.id, name: principal.user.name, email: principal.user.email },
+    expires: new Date(Date.now() + 60_000).toISOString(),
+  };
+  return { session, db, headers, impersonating: null, locale };
+}
 
 export type TRPCContext = Awaited<ReturnType<typeof createTRPCContext>>;
 

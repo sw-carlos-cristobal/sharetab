@@ -58,6 +58,7 @@ import { REGISTRATION_MODES, readRegistrationMode } from '@/server/lib/registrat
 import { envString } from '@/server/lib/env';
 import { getUploadDir } from '@/server/lib/upload-dir';
 import { isGuestUploadsForcedOff, readGuestUploadsSetting, saveGuestUploadsSetting } from '@/server/lib/guest-uploads';
+import { isApiForcedOff, readApiSetting, saveApiSetting } from '@/server/lib/api-tokens';
 import { dropFromPendingReceipts } from '@/server/lib/pending-receipts';
 import { newShareToken } from '@/server/lib/share-token';
 
@@ -342,6 +343,8 @@ export const adminRouter = createTRPCRouter({
       });
       // Otherwise an unexpired reset link would work again once the user is unsuspended
       await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+      // API tokens stop working while suspended; deleted, so unsuspending doesn't bring them back (#426)
+      await tx.apiToken.deleteMany({ where: { userId: input.userId } });
     });
 
     await logAdminAction(ctx.db, ctx.user.id, 'USER_SUSPENDED', input.userId, { email: user.email });
@@ -410,6 +413,7 @@ export const adminRouter = createTRPCRouter({
       await tx.account.deleteMany({ where: { userId: input.userId } });
       await tx.session.deleteMany({ where: { userId: input.userId } });
       await tx.passwordResetToken.deleteMany({ where: { userId: input.userId } });
+      await tx.apiToken.deleteMany({ where: { userId: input.userId } });
       // Transfer ownership before removing memberships. Someone who left a group keeps
       // their row, marked removed (#323): they're not in it, so they can't take it over.
       const ownedGroups = await tx.groupMember.findMany({
@@ -892,6 +896,24 @@ export const adminRouter = createTRPCRouter({
     await saveGuestUploadsSetting(ctx.db, input.enabled);
 
     await logAdminAction(ctx.db, ctx.user.id, 'GUEST_UPLOADS_SETTING_CHANGED', null, { enabled: input.enabled });
+
+    return { enabled: input.enabled };
+  }),
+
+  // ─── REST API Toggle (#426) ─────────────────────────────
+
+  // `enabled` is the saved toggle; DISABLE_API overrides it.
+  getApiEnabled: adminProcedure.query(async ({ ctx }) => {
+    return { enabled: await readApiSetting(ctx.db), forcedOffByEnv: isApiForcedOff() };
+  }),
+
+  setApiEnabled: adminProcedure.input(z.object({ enabled: z.boolean() })).mutation(async ({ ctx, input }) => {
+    if (isApiForcedOff()) {
+      throw new AppError('PRECONDITION_FAILED', 'apiLockedOff');
+    }
+    await saveApiSetting(ctx.db, input.enabled);
+
+    await logAdminAction(ctx.db, ctx.user.id, 'API_SETTING_CHANGED', null, { enabled: input.enabled });
 
     return { enabled: input.enabled };
   }),

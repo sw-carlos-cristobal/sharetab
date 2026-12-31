@@ -34,6 +34,7 @@ import { UserManagementSection } from '@/components/admin/user-management-sectio
 import { GroupOverviewSection } from '@/components/admin/group-overview-section';
 import { VenmoSettingsSection } from '@/components/admin/venmo-settings-section';
 import { GuestUploadSettingsSection } from '@/components/admin/guest-upload-settings-section';
+import { ApiSettingsSection } from '@/components/admin/api-settings-section';
 
 export default function AdminPage() {
   const { data: session } = useSession();
@@ -61,6 +62,7 @@ export default function AdminPage() {
         <Separator />
         <RegistrationControlSection />
         <GuestUploadSettingsSection />
+        <ApiSettingsSection />
         <Separator />
         <AnnouncementSection />
         <VenmoSettingsSection />

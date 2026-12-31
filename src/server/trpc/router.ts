@@ -8,6 +8,7 @@ import { activityRouter } from './routers/activity';
 import { receiptsRouter } from './routers/receipts';
 import { guestRouter } from './routers/guest';
 import { adminRouter } from './routers/admin';
+import { apiTokensRouter } from './routers/api-tokens';
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
@@ -19,6 +20,7 @@ export const appRouter = createTRPCRouter({
   receipts: receiptsRouter,
   guest: guestRouter,
   admin: adminRouter,
+  apiTokens: apiTokensRouter,
 });
 
 export type AppRouter = typeof appRouter;

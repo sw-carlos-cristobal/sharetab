@@ -137,6 +137,15 @@
     "disabledStatus": "Only signed-in users can scan receipts",
     "forcedOffStatus": "Locked off by the DISABLE_GUEST_UPLOADS environment variable"
   },
+  "api": {
+    "title": "REST API",
+    "description": "Lets people create personal API tokens in Settings and use them with the REST API at /api/v1, for scripts and tools such as Home Assistant or iOS Shortcuts. Turning it off makes every token stop working until it's turned on again.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "enabledStatus": "API tokens work",
+    "disabledStatus": "API tokens are refused",
+    "forcedOffStatus": "Locked off by the DISABLE_API environment variable"
+  },
   "aiStats": {
     "title": "AI Usage",
     "totalProcessed": "Total Receipts Processed",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count, plural, one {# split} other {# splits}}",
     "actionAIProviderTest": "AI Provider Test",
     "actionGuestUploadsChanged": "Guest Uploads Changed",
+    "actionApiChanged": "API Changed",
     "actionExportCreated": "Data Export"
   },
   "meridianAuth": {

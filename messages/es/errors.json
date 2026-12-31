@@ -180,5 +180,18 @@
   "providerCreateFailed": "No se pudo crear el proveedor",
   "providerUnavailable": "El proveedor «{provider}» no está disponible",
   "testImageTooLarge": "La imagen supera el límite de 5 MB",
-  "extractionFailed": "Error en la extracción"
+  "extractionFailed": "Error en la extracción",
+  "apiDisabled": "La API está desactivada en este servidor.",
+  "apiLockedOff": "La API está bloqueada por DISABLE_API",
+  "apiTokenInvalid": "El token de API falta, no es válido, ha caducado o fue revocado.",
+  "apiTokenReadOnly": "Este token de API es de solo lectura. Crea un token de lectura y escritura para hacer cambios.",
+  "apiTokenLimit": "Puedes tener como máximo {max} tokens de API. Revoca uno primero.",
+  "apiTokenImpersonating": "No se pueden crear tokens de API mientras ves la cuenta como otro usuario.",
+  "apiInvalidRequest": "Solicitud no válida: {detail}",
+  "apiInvalidJson": "El cuerpo de la solicitud no es JSON válido.",
+  "apiNotFound": "No hay ninguna ruta de la API en esta dirección.",
+  "apiMethodNotAllowed": "Esta ruta de la API no acepta ese método.",
+  "idempotencyKeyInvalid": "El encabezado Idempotency-Key debe tener de 1 a 200 caracteres.",
+  "idempotencyKeyReused": "Esta Idempotency-Key ya se usó para otra solicitud.",
+  "idempotencyKeyInProgress": "Una solicitud con esta Idempotency-Key aún está en curso. Inténtalo de nuevo en un momento."
 }

@@ -137,6 +137,15 @@
     "disabledStatus": "Solo los usuarios con sesión iniciada pueden escanear recibos",
     "forcedOffStatus": "Bloqueado por la variable de entorno DISABLE_GUEST_UPLOADS"
   },
+  "api": {
+    "title": "API REST",
+    "description": "Permite crear tokens de API personales en Ajustes y usarlos con la API REST en /api/v1, para scripts y herramientas como Home Assistant o Atajos de iOS. Al desactivarla, todos los tokens dejan de funcionar hasta que se vuelva a activar.",
+    "enabled": "Activada",
+    "disabled": "Desactivada",
+    "enabledStatus": "Los tokens de API funcionan",
+    "disabledStatus": "Los tokens de API se rechazan",
+    "forcedOffStatus": "Bloqueada por la variable de entorno DISABLE_API"
+  },
   "aiStats": {
     "title": "Uso de IA",
     "totalProcessed": "Total de recibos procesados",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count, plural, one {# división} other {# divisiones}}",
     "actionAIProviderTest": "Prueba de proveedor IA",
     "actionGuestUploadsChanged": "Subida de invitados cambiada",
+    "actionApiChanged": "API cambiada",
     "actionExportCreated": "Exportación de datos"
   },
   "meridianAuth": {
