@@ -180,5 +180,18 @@
   "providerCreateFailed": "プロバイダーを作成できませんでした",
   "providerUnavailable": "プロバイダー「{provider}」は利用できません",
   "testImageTooLarge": "画像が5 MBの上限を超えています",
-  "extractionFailed": "抽出に失敗しました"
+  "extractionFailed": "抽出に失敗しました",
+  "apiDisabled": "このサーバーでは API がオフになっています。",
+  "apiLockedOff": "API は DISABLE_API によりオフに固定されています",
+  "apiTokenInvalid": "API トークンがないか、無効、期限切れ、または取り消されています。",
+  "apiTokenReadOnly": "この API トークンは読み取り専用です。変更するには読み書き用のトークンを作成してください。",
+  "apiTokenLimit": "API トークンは最大 {max} 個までです。先にどれかを取り消してください。",
+  "apiTokenImpersonating": "別のユーザーとして表示している間は API トークンを作成できません。",
+  "apiInvalidRequest": "無効なリクエストです: {detail}",
+  "apiInvalidJson": "リクエスト本文が有効な JSON ではありません。",
+  "apiNotFound": "このアドレスに API ルートはありません。",
+  "apiMethodNotAllowed": "この API ルートはそのメソッドを受け付けません。",
+  "idempotencyKeyInvalid": "Idempotency-Key ヘッダーは 1〜200 文字にしてください。",
+  "idempotencyKeyReused": "この Idempotency-Key は別のリクエストで既に使われています。",
+  "idempotencyKeyInProgress": "この Idempotency-Key のリクエストはまだ処理中です。しばらくしてからもう一度お試しください。"
 }

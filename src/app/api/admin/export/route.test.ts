@@ -82,6 +82,8 @@ describe('GET /api/admin/export: who counts as the admin (#399)', () => {
 // listed here with the reason.
 const LEFT_OUT: Record<string, string> = {
   Account: 'tokens from Google and OIDC sign-ins',
+  ApiIdempotencyKey: 'API answers kept for a day so a retried create is not repeated',
+  ApiToken: 'API token hashes',
   PasswordResetToken: 'password reset links',
   Session: 'session tokens',
   VerificationToken: 'magic link tokens',

@@ -180,5 +180,18 @@
   "providerCreateFailed": "Impossible de créer le fournisseur",
   "providerUnavailable": "Le fournisseur « {provider} » n’est pas disponible",
   "testImageTooLarge": "L’image dépasse la limite de 5 MB",
-  "extractionFailed": "Échec de l’extraction"
+  "extractionFailed": "Échec de l’extraction",
+  "apiDisabled": "L’API est désactivée sur ce serveur.",
+  "apiLockedOff": "L’API est verrouillée par DISABLE_API",
+  "apiTokenInvalid": "Le jeton d’API est absent, invalide, expiré ou révoqué.",
+  "apiTokenReadOnly": "Ce jeton d’API est en lecture seule. Créez un jeton en lecture et écriture pour faire des modifications.",
+  "apiTokenLimit": "Vous pouvez avoir au plus {max} jetons d’API. Révoquez-en un d’abord.",
+  "apiTokenImpersonating": "Impossible de créer des jetons d’API en consultant le compte d’un autre utilisateur.",
+  "apiInvalidRequest": "Requête invalide : {detail}",
+  "apiInvalidJson": "Le corps de la requête n’est pas du JSON valide.",
+  "apiNotFound": "Aucune route d’API à cette adresse.",
+  "apiMethodNotAllowed": "Cette route d’API n’accepte pas cette méthode.",
+  "idempotencyKeyInvalid": "L’en-tête Idempotency-Key doit compter de 1 à 200 caractères.",
+  "idempotencyKeyReused": "Cette Idempotency-Key a déjà servi pour une autre requête.",
+  "idempotencyKeyInProgress": "Une requête avec cette Idempotency-Key est encore en cours. Réessayez dans un instant."
 }

@@ -58,6 +58,7 @@ const COUNT_MESSAGES: [namespace: string, key: string, values: (n: number) => Va
   ['expenses', 'receipt.assignAllItems', (n) => ({ remaining: n })],
   ['dashboard', 'members', (n) => ({ count: n })],
   ['dashboard', 'archivedGroups', (n) => ({ count: n })],
+  ['settings', 'apiTokens.expiryDays', (n) => ({ count: n })],
   ['groups', 'list.memberCount', (n) => ({ count: n })],
   ['groups', 'list.expenseCount', (n) => ({ count: n })],
   ['groups', 'list.archivedCount', (n) => ({ count: n })],

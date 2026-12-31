@@ -180,5 +180,18 @@
   "providerCreateFailed": "创建提供商失败",
   "providerUnavailable": "提供商“{provider}”不可用",
   "testImageTooLarge": "图片超过 5 MB 限制",
-  "extractionFailed": "提取失败"
+  "extractionFailed": "提取失败",
+  "apiDisabled": "此服务器已关闭 API。",
+  "apiLockedOff": "API 已被 DISABLE_API 锁定为关闭",
+  "apiTokenInvalid": "API 令牌缺失、无效、已过期或已撤销。",
+  "apiTokenReadOnly": "此 API 令牌为只读。请创建读写令牌以进行更改。",
+  "apiTokenLimit": "最多只能拥有 {max} 个 API 令牌。请先撤销一个。",
+  "apiTokenImpersonating": "以其他用户身份查看时无法创建 API 令牌。",
+  "apiInvalidRequest": "请求无效：{detail}",
+  "apiInvalidJson": "请求正文不是有效的 JSON。",
+  "apiNotFound": "此地址没有 API 路由。",
+  "apiMethodNotAllowed": "此 API 路由不接受该方法。",
+  "idempotencyKeyInvalid": "Idempotency-Key 请求头必须为 1 到 200 个字符。",
+  "idempotencyKeyReused": "此 Idempotency-Key 已用于其他请求。",
+  "idempotencyKeyInProgress": "使用此 Idempotency-Key 的请求仍在处理中。请稍后重试。"
 }

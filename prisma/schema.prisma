@@ -63,6 +63,52 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+// Personal API tokens (#426): `Authorization: Bearer st_…` on /api/v1. Only the token's SHA-256
+// hash is stored (src/server/lib/api-tokens.ts); `prefix` is its first characters, shown so the
+// owner can tell tokens apart. A token acts as its owner; READ tokens only reach GET routes.
+model ApiToken {
+  id         String        @id @default(cuid())
+  userId     String
+  name       String
+  tokenHash  String        @unique
+  prefix     String
+  scope      ApiTokenScope
+  expiresAt  DateTime?
+  // Written at most once a minute per token, not on every request
+  lastUsedAt DateTime?
+  createdAt  DateTime      @default(now())
+
+  user            User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  idempotencyKeys ApiIdempotencyKey[]
+
+  @@index([userId])
+}
+
+enum ApiTokenScope {
+  READ
+  WRITE
+}
+
+// An `Idempotency-Key` a token sent with a create (#426, #383): a retried request gets the first
+// one's answer instead of creating again. Reserved before the create (response null), so two
+// requests with the same key at once can't both create; kept for a day (src/server/api/v1.ts).
+model ApiIdempotencyKey {
+  id          String   @id @default(cuid())
+  tokenId     String
+  key         String
+  // SHA-256 of the route and body: the same key with another request is refused
+  requestHash String
+  // The first request's answer, once it has one
+  status      Int?
+  response    Json?
+  createdAt   DateTime @default(now())
+
+  token ApiToken @relation(fields: [tokenId], references: [id], onDelete: Cascade)
+
+  @@unique([tokenId, key])
+  @@index([createdAt])
+}
+
 // ─── CORE MODELS ───────────────────────────────────────────
 
 model User {
@@ -85,6 +131,7 @@ model User {
   accounts        Account[]
   sessions        Session[]
   passwordResetToken PasswordResetToken?
+  apiTokens       ApiToken[]
   groupMembers    GroupMember[]
   expensesPaid    Expense[]          @relation("PaidBy")
   expensesAdded   Expense[]          @relation("AddedBy")
@@ -418,6 +465,7 @@ enum AdminAction {
   GUEST_UPLOADS_SETTING_CHANGED
   UNUSED_RECEIPTS_CLEANED
   PASSWORD_RESET_LINK_CREATED
+  API_SETTING_CHANGED
 }
 
 model SystemSetting {

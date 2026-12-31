@@ -127,6 +127,7 @@ ShareTab is a free, self-hosted alternative to Splitwise for tracking shared exp
 - **Debt simplification** -- minimize the number of payments needed
 - **Settle up** -- record a payment you made to any group member; group owners and admins can record a payment between any two members
 - **Placeholder members** -- add people without accounts and rename them from group settings; when someone joins, send them a link that hands over their placeholder, or merge the placeholder into the account they joined with, and its expenses and payments move to them. Once someone has settled up, remove them: their past expenses stay under their name, and a balance that comes back can still be settled with them
+- **REST API** -- personal API tokens (read-only or read-write, optional expiry) for scripts and tools such as Home Assistant or iOS Shortcuts: list groups and balances, add, edit and delete expenses, record payments (see [REST API](#rest-api)); admins can turn it off
 - **Dark mode** -- system-aware with manual toggle
 - **Invite links** -- share a link to add friends to your groups
 - **Magic link auth** -- passwordless email sign-in
@@ -134,7 +135,7 @@ ShareTab is a free, self-hosted alternative to Splitwise for tracking shared exp
 - **Single sign-on (OIDC)** -- sign in with Authentik, Authelia, Keycloak, or other OpenID Connect providers; optional auto-registration and password-login disable
 - **Google sign-in** -- optional "Sign in with Google" button; new Google accounts follow the Registration setting
 - **PWA** -- installable on mobile with app-like experience
-- **Admin dashboard** -- system health (database, version and commit, uptime), user management (including password reset links), group overview, storage stats, AI usage, AI provider test, Meridian and ChatGPT OAuth login, auth-expiry email alerts, activity feed, audit log, registration control, guest receipt upload toggle, Venmo toggle, announcements, server logs, user impersonation, data export, expired guest split cleanup
+- **Admin dashboard** -- system health (database, version and commit, uptime), user management (including password reset links), group overview, storage stats, AI usage, AI provider test, Meridian and ChatGPT OAuth login, auth-expiry email alerts, activity feed, audit log, registration control, guest receipt upload toggle, REST API toggle, Venmo toggle, announcements, server logs, user impersonation, data export, expired guest split cleanup
 - **Self-hosted** -- Docker Compose deployment, designed for Unraid
 
 ## Quick Start
@@ -641,6 +642,7 @@ If several accounts have the `ADMIN_EMAIL` address in different letter cases (le
 | `DB_NAME`                 | `sharetab`              | PostgreSQL database name (Docker bundled DB; ignored when `DATABASE_URL` is set). Only applies when the bundled database is first created: changed later, startup stops with a message naming the database it has. With the Compose overlay, the new server's database name.                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `UPLOAD_DIR`              | `./uploads`             | Directory for receipt image uploads. The Docker image uses `/app/uploads`, and the Compose file fixes it there.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `MAX_UPLOAD_SIZE_MB`      | `10`                    | Maximum upload file size. A reverse proxy in front of ShareTab has to allow uploads this large (see [Behind a reverse proxy](#reverse-proxy)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `DISABLE_API`             | `false`                 | Lock the REST API off, so every API token is refused; overrides the admin toggle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `DISABLE_GUEST_UPLOADS`   | `false`                 | Lock guest receipt uploads and AI scans off; overrides the admin toggle.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `LOG_LEVEL`               | `info`                  | Logging verbosity: `debug`, `info`, `warn`, or `error`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
@@ -657,6 +659,7 @@ If several accounts have the `ADMIN_EMAIL` address in different letter cases (le
 | `USER_UPLOAD_LIMIT`             | `30`    | Max receipt uploads per signed-in account per hour on a group's scan page.                                                           |
 | `USER_AI_LIMIT`                 | `30`    | Max AI receipt scans, rescans included, per signed-in account per hour on a group's scan page.                                       |
 | `AI_GLOBAL_LIMIT`               | `200`   | Max AI receipt scans per hour across everyone, guests and signed-in users combined.                                                  |
+| `API_RATE_LIMIT_MAX`            | `120`   | Max REST API requests per API token per minute.                                                                                      |
 | `PASSWORD_RESET_RATE_LIMIT_MAX` | (unset) | Per client IP: password reset requests per hour (20 by default) and reset link submissions per 15 minutes (30); one value sets both. |
 
 Only failed password sign-ins count toward the two login limits, and a successful one clears its address's count, so signing in often never reaches them. The sign-in page tells someone over either limit how many minutes to wait, not that their password is wrong. The per-address limit counts wrong passwords from anyone, so a person who knows an address can keep its owner from signing in with a password for as long as they keep entering wrong ones; a password reset lifts it for that address (see [Forgotten passwords](#forgotten-passwords)).
@@ -691,6 +694,47 @@ A receipt photo goes up in one request, so the proxy has to accept a request bod
 - **Traefik** sets no limit unless a `buffering` middleware's `maxRequestBodyBytes` does; if you use one, set that above the limit.
 - **Caddy** sets no limit unless `request_body` has a `max_size`.
 - **Cloudflare** proxying the hostname accepts up to 100 MB on the Free and Pro plans.
+
+## REST API
+
+Scripts and other tools can use ShareTab through a small REST API at `/api/v1`. Create a personal API token in **Settings → API tokens**: give it a name, choose **Read only** or **Read and write**, and an expiry. The token is shown once; ShareTab keeps only a hash of it. Send it as a bearer token:
+
+```bash
+curl -H "Authorization: Bearer st_…" https://sharetab.example.com/api/v1/groups
+```
+
+A token acts as you, with your permissions in each of your groups. A read-only token can only use the `GET` routes. Revoking a token, or an admin suspending or deleting your account, stops it at once. An admin can turn the API off in the admin dashboard, or lock it off with `DISABLE_API=true`; while it's off every token is refused.
+
+All amounts are integer cents (or hundredths of a unit; a currency without decimals, such as JPY, uses whole units, so its amounts are multiples of 100). Dates are ISO 8601; a plain `YYYY-MM-DD` is stored as noon UTC on that day.
+
+| Method   | Path                                            | Scope | Does                                                                                                                         |
+| -------- | ----------------------------------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/api/v1/me`                                    | read  | The token's owner and scope                                                                                                  |
+| `GET`    | `/api/v1/groups`                                | read  | Your active groups                                                                                                           |
+| `GET`    | `/api/v1/groups/{groupId}`                      | read  | A group with its members (the ids to use for `paidById`, splits and payments)                                                |
+| `GET`    | `/api/v1/groups/{groupId}/balances`             | read  | Each member's `paid`, `owes` and `net`, and the simplified debts                                                             |
+| `GET`    | `/api/v1/groups/{groupId}/expenses`             | read  | Expenses, newest first: `?limit=` (1-100, default 50), `?search=`, and `?cursor=` with the `nextCursor` of the previous page |
+| `GET`    | `/api/v1/groups/{groupId}/expenses/{expenseId}` | read  | One expense                                                                                                                  |
+| `POST`   | `/api/v1/groups/{groupId}/expenses`             | write | Add an expense                                                                                                               |
+| `PATCH`  | `/api/v1/groups/{groupId}/expenses/{expenseId}` | write | Change an expense: send only the fields to change                                                                            |
+| `DELETE` | `/api/v1/groups/{groupId}/expenses/{expenseId}` | write | Delete an expense (it can be restored in the app)                                                                            |
+| `GET`    | `/api/v1/groups/{groupId}/payments`             | read  | Payments, newest first: `?limit=` and `?cursor=`                                                                             |
+| `POST`   | `/api/v1/groups/{groupId}/payments`             | write | Record a payment                                                                                                             |
+
+Adding an expense takes `title` and `amount`; `currency` (default: the group's), `date`, `description`, `category`, `paidById` (default: you) and `split` are optional. Without `split` it's split equally among the whole group; `{"mode": "equal", "userIds": [...]}` splits it equally among some members, and `{"mode": "exact", "shares": [{"userId": "...", "amount": 700}, ...]}` gives exact shares, which must add up to the amount. Changing an expense's `amount` alone keeps it split equally among the same people; for an expense split another way, send a `split` with it.
+
+```bash
+curl -X POST https://sharetab.example.com/api/v1/groups/GROUP_ID/expenses \
+  -H "Authorization: Bearer st_…" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: groceries-2026-12-30" \
+  -d '{"title": "Groceries", "amount": 4250, "date": "2026-12-30"}'
+```
+
+Recording a payment takes `toId` and `amount`; `fromId` (default: you), `currency` and `note` are optional.
+
+Send an `Idempotency-Key` header (1-200 characters, unique per request) with a `POST` so a retried request can't add a duplicate: a retry with the same key and body gets the first answer (with `Idempotent-Replayed: true`) instead of creating again, the same key with a different body is refused with `422`, and a key whose first request is still running gets `409`. Keys are kept for a day; a request that fails frees its key.
+
+Errors come as `{"error": {"code", "key", "message"}}` with a matching HTTP status: `400` invalid input, `401` missing or invalid token, `403` no access, a read-only token, or the API turned off, `404` not found, `409` a conflict, `412` a check that failed (an open balance, say), `429` too many requests (with `Retry-After`). `message` is in English, or in the language of an `x-locale` header (`de`, `ja`, …). Each token may make `API_RATE_LIMIT_MAX` requests a minute (120 by default), and a client IP sending invalid tokens is slowed down after 30 a minute.
 
 ## Tech Stack
 

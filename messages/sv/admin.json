@@ -137,6 +137,15 @@
     "disabledStatus": "Endast inloggade användare kan skanna kvitton",
     "forcedOffStatus": "Låst avstängd av miljövariabeln DISABLE_GUEST_UPLOADS"
   },
+  "api": {
+    "title": "REST-API",
+    "description": "Låter användare skapa personliga API-tokens i Inställningar och använda dem med REST-API:et på /api/v1, för skript och verktyg som Home Assistant eller iOS Genvägar. Stängs det av slutar alla tokens fungera tills det slås på igen.",
+    "enabled": "På",
+    "disabled": "Av",
+    "enabledStatus": "API-tokens fungerar",
+    "disabledStatus": "API-tokens nekas",
+    "forcedOffStatus": "Låst avstängt av miljövariabeln DISABLE_API"
+  },
   "aiStats": {
     "title": "AI-användning",
     "totalProcessed": "Totalt bearbetade kvitton",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count, plural, one {# delning} other {# delningar}}",
     "actionAIProviderTest": "AI-leverantörstest",
     "actionGuestUploadsChanged": "Gästuppladdning ändrad",
+    "actionApiChanged": "API ändrat",
     "actionExportCreated": "Dataexport"
   },
   "meridianAuth": {

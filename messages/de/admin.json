@@ -137,6 +137,15 @@
     "disabledStatus": "Nur angemeldete Benutzer können Belege scannen",
     "forcedOffStatus": "Durch die Umgebungsvariable DISABLE_GUEST_UPLOADS gesperrt"
   },
+  "api": {
+    "title": "REST-API",
+    "description": "Erlaubt, in den Einstellungen persönliche API-Tokens zu erstellen und sie mit der REST-API unter /api/v1 zu nutzen, für Skripte und Tools wie Home Assistant oder iOS-Kurzbefehle. Ausgeschaltet funktioniert kein Token mehr, bis sie wieder eingeschaltet wird.",
+    "enabled": "Aktiviert",
+    "disabled": "Deaktiviert",
+    "enabledStatus": "API-Tokens funktionieren",
+    "disabledStatus": "API-Tokens werden abgelehnt",
+    "forcedOffStatus": "Durch die Umgebungsvariable DISABLE_API gesperrt"
+  },
   "aiStats": {
     "title": "KI-Nutzung",
     "totalProcessed": "Insgesamt verarbeitete Belege",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count, plural, one {# Aufteilung} other {# Aufteilungen}}",
     "actionAIProviderTest": "KI-Anbietertest",
     "actionGuestUploadsChanged": "Gast-Uploads geändert",
+    "actionApiChanged": "API geändert",
     "actionExportCreated": "Datenexport"
   },
   "meridianAuth": {

@@ -94,6 +94,10 @@ export function AuditLogSection() {
       label: t('audit.actionGuestUploadsChanged'),
       color: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
     },
+    API_SETTING_CHANGED: {
+      label: t('audit.actionApiChanged'),
+      color: 'bg-violet-500/10 text-violet-700 dark:text-violet-400',
+    },
   };
 
   function formatMetadata(action: string, metadata: Record<string, unknown> | null): string {

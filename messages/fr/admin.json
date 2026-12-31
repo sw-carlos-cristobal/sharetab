@@ -137,6 +137,15 @@
     "disabledStatus": "Seuls les utilisateurs connectés peuvent numériser des reçus",
     "forcedOffStatus": "Verrouillé par la variable d'environnement DISABLE_GUEST_UPLOADS"
   },
+  "api": {
+    "title": "API REST",
+    "description": "Permet de créer des jetons d’API personnels dans les Paramètres et de les utiliser avec l’API REST sur /api/v1, pour des scripts et des outils comme Home Assistant ou Raccourcis iOS. La désactiver rend tous les jetons inutilisables jusqu’à sa réactivation.",
+    "enabled": "Activée",
+    "disabled": "Désactivée",
+    "enabledStatus": "Les jetons d’API fonctionnent",
+    "disabledStatus": "Les jetons d’API sont refusés",
+    "forcedOffStatus": "Verrouillée par la variable d’environnement DISABLE_API"
+  },
   "aiStats": {
     "title": "Utilisation de l'IA",
     "totalProcessed": "Total des reçus traités",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count, plural, one {# partage} other {# partages}}",
     "actionAIProviderTest": "Test fournisseur IA",
     "actionGuestUploadsChanged": "Envoi invités modifié",
+    "actionApiChanged": "API modifiée",
     "actionExportCreated": "Exportation de données"
   },
   "meridianAuth": {

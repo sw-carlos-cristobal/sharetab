@@ -137,6 +137,15 @@
     "disabledStatus": "로그인한 사용자만 영수증을 스캔할 수 있습니다",
     "forcedOffStatus": "환경 변수 DISABLE_GUEST_UPLOADS에 의해 비활성화로 고정됨"
   },
+  "api": {
+    "title": "REST API",
+    "description": "설정에서 개인 API 토큰을 만들고 /api/v1의 REST API로 사용할 수 있게 합니다. Home Assistant나 iOS 단축어 같은 스크립트와 도구용입니다. 끄면 다시 켤 때까지 모든 토큰이 작동하지 않습니다.",
+    "enabled": "사용",
+    "disabled": "사용 안 함",
+    "enabledStatus": "API 토큰이 작동합니다",
+    "disabledStatus": "API 토큰이 거부됩니다",
+    "forcedOffStatus": "환경 변수 DISABLE_API에 의해 꺼짐으로 고정됨"
+  },
   "aiStats": {
     "title": "AI 사용 현황",
     "totalProcessed": "총 처리된 영수증",
@@ -255,6 +264,7 @@
     "splitsDeleted": "{count}개 정산",
     "actionAIProviderTest": "AI 제공업체 테스트",
     "actionGuestUploadsChanged": "게스트 업로드 변경",
+    "actionApiChanged": "API 변경",
     "actionExportCreated": "데이터 내보내기"
   },
   "meridianAuth": {

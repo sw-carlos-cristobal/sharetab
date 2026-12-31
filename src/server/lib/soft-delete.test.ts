@@ -39,6 +39,7 @@ const READS: Record<string, { count: number; why: string }> = {
 // Files that name these tables without reading them
 const NOT_READS = new Set([
   'src/server/lib/balance-calculator.ts', // computeBalances' parameters
+  'src/server/api/v1.ts', // the REST API calls the expenses and settlements procedures, which decide
   'src/server/trpc/router.ts', // the router names
   'src/types/next-intl.d.ts', // the message namespaces
 ]);

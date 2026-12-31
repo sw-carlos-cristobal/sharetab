@@ -180,5 +180,18 @@
   "providerCreateFailed": "Anbieter konnte nicht erstellt werden",
   "providerUnavailable": "Anbieter „{provider}“ ist nicht verfügbar",
   "testImageTooLarge": "Das Bild überschreitet das Limit von 5 MB",
-  "extractionFailed": "Extraktion fehlgeschlagen"
+  "extractionFailed": "Extraktion fehlgeschlagen",
+  "apiDisabled": "Die API ist auf diesem Server ausgeschaltet.",
+  "apiLockedOff": "Die API ist durch DISABLE_API gesperrt",
+  "apiTokenInvalid": "Das API-Token fehlt, ist ungültig, abgelaufen oder widerrufen.",
+  "apiTokenReadOnly": "Dieses API-Token darf nur lesen. Erstelle ein Token mit Lese- und Schreibzugriff, um Änderungen vorzunehmen.",
+  "apiTokenLimit": "Du kannst höchstens {max} API-Tokens haben. Widerrufe zuerst eines.",
+  "apiTokenImpersonating": "Während du als anderer Benutzer angemeldet bist, können keine API-Tokens erstellt werden.",
+  "apiInvalidRequest": "Ungültige Anfrage: {detail}",
+  "apiInvalidJson": "Der Anfragetext ist kein gültiges JSON.",
+  "apiNotFound": "Unter dieser Adresse gibt es keine API-Route.",
+  "apiMethodNotAllowed": "Diese API-Route akzeptiert diese Methode nicht.",
+  "idempotencyKeyInvalid": "Der Header Idempotency-Key muss 1 bis 200 Zeichen lang sein.",
+  "idempotencyKeyReused": "Dieser Idempotency-Key wurde bereits für eine andere Anfrage verwendet.",
+  "idempotencyKeyInProgress": "Eine Anfrage mit diesem Idempotency-Key läuft noch. Versuche es gleich noch einmal."
 }

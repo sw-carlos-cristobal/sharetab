@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { ApiTokensSection } from '@/components/settings/api-tokens-section';
 
 // Rendered only once the profile has loaded, so all fields can be
 // initialized directly from the data (no sync-from-query effects that
@@ -256,6 +257,8 @@ export default function SettingsPage() {
           </CardContent>
         </Card>
       )}
+
+      <ApiTokensSection />
     </div>
   );
 }
